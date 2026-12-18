@@ -99,7 +99,11 @@ fun DashboardScreen(
         }
 
         item {
-            StatusAlertBanner(status = state.quotaStatus, remaining = state.quota.remainingCount)
+            StatusAlertBanner(
+                status = state.quotaStatus,
+                remaining = state.quota.remainingCount,
+                exceededCount = state.quota.exceededCount
+            )
         }
 
         item {

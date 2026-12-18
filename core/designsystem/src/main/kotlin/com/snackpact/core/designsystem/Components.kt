@@ -91,12 +91,17 @@ fun QuotaRing(
 fun StatusAlertBanner(
     status: QuotaStatus,
     remaining: Int,
+    exceededCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
     if (status == QuotaStatus.NORMAL) return
     val bg = if (status == QuotaStatus.EXCEEDED) SnackColors.RoseSoft else SnackColors.AmberSoft
     val fg = if (status == QuotaStatus.EXCEEDED) SnackColors.RoseDanger else SnackColors.AmberWarning
-    val title = if (status == QuotaStatus.EXCEEDED) "本月共享夜宵额度已用完！" else "本月仅剩 $remaining 次共享额度"
+    val title = if (status == QuotaStatus.EXCEEDED) {
+        if (exceededCount > 0) "本月共享夜宵额度已超限 $exceededCount 次！" else "本月共享夜宵额度已用完！"
+    } else {
+        "本月仅剩 $remaining 次共享额度"
+    }
     val desc = if (status == QuotaStatus.EXCEEDED) {
         "继续打卡将触发超限警示并向搭档推送提醒。"
     } else {
@@ -151,7 +156,7 @@ fun SnackLogItemRow(
                 Text(log.note, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SnackColors.TextPrimary)
                 Text("${log.authorName} · ${log.displayTime}", fontSize = 11.sp, color = SnackColors.TextSecondary)
             }
-            if (onUndo != null && log.canUndo) {
+            if (onUndo != null && log.isUndoable()) {
                 Surface(
                     onClick = onUndo,
                     color = SnackColors.RoseSoft,

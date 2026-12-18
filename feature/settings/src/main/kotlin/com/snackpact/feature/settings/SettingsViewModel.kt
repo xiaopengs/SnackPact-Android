@@ -22,6 +22,7 @@ data class SettingsUiState(
     val totalQuota: Int = 4,
     val warnThreshold: Double = 0.80,
     val nightReminderEnabled: Boolean = true,
+    val usedCount: Int = 0,
     val showUnbindDialog: Boolean = false
 )
 
@@ -70,7 +71,8 @@ class SettingsViewModel @Inject constructor(
                         copy(
                             totalQuota = quota.totalQuota,
                             warnThreshold = quota.warnThreshold,
-                            nightReminderEnabled = quota.nightReminderEnabled
+                            nightReminderEnabled = quota.nightReminderEnabled,
+                            usedCount = quota.usedCount
                         )
                     }
                 }
@@ -95,6 +97,10 @@ class SettingsViewModel @Inject constructor(
             return@launch
         }
         val next = currentState.totalQuota + delta
+        if (next < currentState.usedCount) {
+            emitEffect(UiEffect.ShowMessage("本月已使用 ${currentState.usedCount} 次，总额度不能低于已用次数"))
+            return@launch
+        }
         when (val validated = validateQuotaConfig(next, currentState.warnThreshold)) {
             is AppResult.Success -> {
                 when (val result = quotaRepository.updateQuotaConfig(

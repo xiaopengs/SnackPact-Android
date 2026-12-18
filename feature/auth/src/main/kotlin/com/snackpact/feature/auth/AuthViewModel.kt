@@ -2,6 +2,7 @@ package com.snackpact.feature.auth
 
 import androidx.lifecycle.viewModelScope
 import com.snackpact.core.common.AppResult
+import com.snackpact.core.domain.AuthValidator
 import com.snackpact.core.domain.repository.AuthRepository
 import com.snackpact.core.ui.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -55,6 +56,10 @@ class AuthViewModel @Inject constructor(
 
     private fun sendOtp() = viewModelScope.launch {
         if (currentState.isSendingOtp) return@launch
+        if (!AuthValidator.isValidPhone(currentState.phone)) {
+            setState { copy(errorMessage = "请输入正确的 11 位手机号") }
+            return@launch
+        }
         setState { copy(isSendingOtp = true, errorMessage = null) }
         when (val result = authRepository.sendOtp(currentState.phone)) {
             is AppResult.Success -> {
@@ -69,6 +74,14 @@ class AuthViewModel @Inject constructor(
 
     private fun submitLogin() = viewModelScope.launch {
         if (currentState.isSubmitting) return@launch
+        if (!AuthValidator.isValidPhone(currentState.phone)) {
+            setState { copy(errorMessage = "请输入正确的 11 位手机号") }
+            return@launch
+        }
+        if (!AuthValidator.isValidOtp(currentState.otp)) {
+            setState { copy(errorMessage = "请输入 6 位短信验证码") }
+            return@launch
+        }
         setState { copy(isSubmitting = true, errorMessage = null) }
         when (val result = authRepository.loginWithPhone(currentState.phone, currentState.otp)) {
             is AppResult.Success -> setState {

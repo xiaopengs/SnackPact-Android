@@ -160,8 +160,6 @@ internal fun snackLogFromDto(dto: SnackLogDto, currentUserId: String): SnackLog 
         java.time.LocalDate.now().toEpochDay()
     }
     val mine = dto.userId == currentUserId
-    val withinWindow = createdMillis > 0L &&
-        System.currentTimeMillis() - createdMillis <= com.snackpact.core.model.SnackLog.UNDO_WINDOW_MILLIS
     return SnackLog(
         id = dto.id,
         pairKey = dto.pairKey,
@@ -172,7 +170,7 @@ internal fun snackLogFromDto(dto: SnackLogDto, currentUserId: String): SnackLog 
         displayTime = dto.createdAt.take(16).replace("T", " "),
         epochDay = epochDay,
         isMine = mine,
-        canUndo = mine && !dto.isUndone && withinWindow,
+        canUndo = mine && !dto.isUndone,
         isUndone = dto.isUndone,
         createdAtMillis = createdMillis
     )

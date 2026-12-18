@@ -11,15 +11,16 @@ import com.snackpact.core.model.SharedQuota
  */
 class EvaluateQuotaStatusUseCase {
     operator fun invoke(quota: SharedQuota): QuotaStatus {
-        if (quota.totalQuota <= 0 || quota.usedCount >= quota.totalQuota) {
+        val used = quota.usedCount.coerceAtLeast(0)
+        if (quota.totalQuota <= 0 || used >= quota.totalQuota) {
             return QuotaStatus.EXCEEDED
         }
-        val remaining = quota.totalQuota - quota.usedCount
+        val remaining = quota.totalQuota - used
         if (remaining <= 1) {
             return QuotaStatus.WARNING
         }
         val threshold = quota.warnThreshold
-        if (threshold < 1.0 && quota.usedCount.toDouble() / quota.totalQuota.toDouble() >= threshold) {
+        if (threshold.isFinite() && threshold < 1.0 && used.toDouble() / quota.totalQuota.toDouble() >= threshold) {
             return QuotaStatus.WARNING
         }
         return QuotaStatus.NORMAL

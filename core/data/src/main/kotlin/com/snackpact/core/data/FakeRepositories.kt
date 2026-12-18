@@ -1,6 +1,7 @@
 package com.snackpact.core.data
 
 import com.snackpact.core.common.AppError
+import com.snackpact.core.domain.AuthValidator
 import com.snackpact.core.common.AppResult
 import com.snackpact.core.domain.repository.AuthRepository
 import com.snackpact.core.domain.repository.QuotaRepository
@@ -101,17 +102,17 @@ class FakeAuthRepository(private val store: FakeSnackPactStore) : AuthRepository
     override val currentUser: Flow<UserProfile?> = store.userFlow.asStateFlow()
 
     override suspend fun sendOtp(phone: String): AppResult<Unit> {
-        if (phone.filter(Char::isDigit).length != 11) {
+        if (!AuthValidator.isValidPhone(phone)) {
             return AppResult.Failure(AppError.Validation("请输入正确的 11 位手机号"))
         }
         return AppResult.Success(Unit)
     }
 
     override suspend fun loginWithPhone(phone: String, otp: String): AppResult<UserProfile> {
-        if (phone.filter(Char::isDigit).length != 11) {
+        if (!AuthValidator.isValidPhone(phone)) {
             return AppResult.Failure(AppError.Validation("请输入正确的 11 位手机号"))
         }
-        if (otp.trim().length != 6 || otp.any { !it.isDigit() }) {
+        if (!AuthValidator.isValidOtp(otp)) {
             return AppResult.Failure(AppError.Validation("请输入 6 位短信验证码"))
         }
         val profile = UserProfile(

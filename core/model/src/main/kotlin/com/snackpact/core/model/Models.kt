@@ -51,7 +51,7 @@ data class SnackLog(
     val isUndone: Boolean = false,
     val createdAtMillis: Long = 0L
 ) {
-    /** 是否仍在「短时误触撤回」时间窗口内（默认 10 分钟）。 */
+    /** 具备撤回资格（本人、未撤回）且仍在 10 分钟撤回窗口内。 */
     fun isUndoable(nowMillis: Long = System.currentTimeMillis()): Boolean {
         if (!canUndo || isUndone || !isMine) return false
         if (createdAtMillis <= 0L) return false
