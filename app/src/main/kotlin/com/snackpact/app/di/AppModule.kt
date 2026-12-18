@@ -11,6 +11,7 @@ import com.snackpact.core.data.FakeSnackPactStore
 import com.snackpact.core.data.FakeWeightLogRepository
 import com.snackpact.core.data.QuotaRepository
 import com.snackpact.core.data.SnackLogRepository
+import com.snackpact.core.data.SupabaseAuthRepository
 import com.snackpact.core.data.SupabaseQuotaRepository
 import com.snackpact.core.data.SupabaseSnackLogRepository
 import com.snackpact.core.data.SupabaseWeightLogRepository
@@ -25,16 +26,29 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import io.github.jan.supabase.SupabaseClient
 import javax.inject.Singleton
+
+/**
+ * SupabaseClient 持有器：整个 App 只创建一个 SupabaseClient 实例（共享 Ktor 引擎、Auth 会话与 Realtime 连接）。
+ * 未配置 Supabase 或开启 Fake 模式时为 null，不产生任何网络资源开销。
+ */
+class SupabaseClientHolder(config: SupabaseConfig, useFakeBackend: Boolean) {
+    val client: SupabaseClient? = if (!useFakeBackend && config.isConfigured) {
+        SupabaseClientFactory.create(config)
+    } else {
+        null
+    }
+}
 
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
     /**
-     * 原型默认开启 Fake 本地实时内存后端；
-     * 配置好 local.properties 中的 SUPABASE_URL/ANON_KEY 后改为 false 即可一键切换云端。
+     * 默认使用本地 Fake 原型后端；
+     * 在 local.properties 中配置 SUPABASE_URL / SUPABASE_ANON_KEY 并设置 USE_FAKE_BACKEND=false 后切换真实云端。
      */
-    private const val USE_FAKE_BACKEND = true
+    private val useFakeBackend: Boolean get() = BuildConfig.USE_FAKE_BACKEND
 
     @Provides @Singleton
     fun provideDispatchers(): DispatcherProvider = DefaultDispatcherProvider()
@@ -49,47 +63,32 @@ object AppModule {
     )
 
     @Provides @Singleton
-    fun provideAuthRepository(store: FakeSnackPactStore): AuthRepository =
-        FakeAuthRepository(store)
+    fun provideSupabaseClientHolder(config: SupabaseConfig): SupabaseClientHolder =
+        SupabaseClientHolder(config, useFakeBackend)
+
+    @Provides @Singleton
+    fun provideAuthRepository(
+        store: FakeSnackPactStore,
+        holder: SupabaseClientHolder
+    ): AuthRepository = holder.client?.let(::SupabaseAuthRepository) ?: FakeAuthRepository(store)
 
     @Provides @Singleton
     fun provideQuotaRepository(
         store: FakeSnackPactStore,
-        config: SupabaseConfig
-    ): QuotaRepository = if (USE_FAKE_BACKEND || !config.isConfigured) {
-        FakeQuotaRepository(store)
-    } else {
-        SupabaseQuotaRepository(SupabaseClientFactory.create(config))
-    }
+        holder: SupabaseClientHolder
+    ): QuotaRepository = holder.client?.let(::SupabaseQuotaRepository) ?: FakeQuotaRepository(store)
 
     @Provides @Singleton
     fun provideSnackLogRepository(
         store: FakeSnackPactStore,
-        config: SupabaseConfig
-    ): SnackLogRepository = if (USE_FAKE_BACKEND || !config.isConfigured) {
-        FakeSnackLogRepository(store)
-    } else {
-        SupabaseSnackLogRepository(
-            client = SupabaseClientFactory.create(config),
-            currentUserId = "replace_with_auth_uid",
-            currentAuthorName = "我",
-            pairKey = "replace_with_pair_key",
-            monthKey = "2026-12"
-        )
-    }
+        holder: SupabaseClientHolder
+    ): SnackLogRepository = holder.client?.let(::SupabaseSnackLogRepository) ?: FakeSnackLogRepository(store)
 
     @Provides @Singleton
     fun provideWeightLogRepository(
         store: FakeSnackPactStore,
-        config: SupabaseConfig
-    ): WeightLogRepository = if (USE_FAKE_BACKEND || !config.isConfigured) {
-        FakeWeightLogRepository(store)
-    } else {
-        SupabaseWeightLogRepository(
-            client = SupabaseClientFactory.create(config),
-            currentUserId = "replace_with_auth_uid"
-        )
-    }
+        holder: SupabaseClientHolder
+    ): WeightLogRepository = holder.client?.let(::SupabaseWeightLogRepository) ?: FakeWeightLogRepository(store)
 
     @Provides fun provideEvaluateQuotaStatusUseCase(): EvaluateQuotaStatusUseCase = EvaluateQuotaStatusUseCase()
     @Provides fun provideCalculateStreakUseCase(): CalculateStreakUseCase = CalculateStreakUseCase()

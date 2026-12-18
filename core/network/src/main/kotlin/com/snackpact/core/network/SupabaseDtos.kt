@@ -18,7 +18,8 @@ data class QuotaDto(
     @SerialName("month_key") val monthKey: String,
     @SerialName("total_quota") val totalQuota: Int,
     @SerialName("used_count") val usedCount: Int,
-    @SerialName("warn_threshold") val warnThreshold: Double = 0.80
+    @SerialName("warn_threshold") val warnThreshold: Double = 0.80,
+    @SerialName("night_reminder_enabled") val nightReminderEnabled: Boolean = true
 )
 
 @Serializable

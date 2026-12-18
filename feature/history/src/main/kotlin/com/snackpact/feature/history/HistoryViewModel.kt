@@ -33,6 +33,11 @@ class HistoryViewModel @Inject constructor(
     private val snackLogRepository: SnackLogRepository
 ) : ViewModel() {
     private val _state = MutableStateFlow(HistoryUiState())
+
+    private companion object {
+        const val PAIR_KEY = "demo_pair_azhe_xiaoju"
+        const val MONTH_KEY = "2026-12"
+    }
     val state: StateFlow<HistoryUiState> = _state.asStateFlow()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -41,8 +46,8 @@ class HistoryViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             combine(
-                quotaRepository.observeQuota("demo_pair_azhe_xiaoju", "2026-12"),
-                snackLogRepository.observeSnackLogs("demo_pair_azhe_xiaoju", "2026-12")
+                quotaRepository.observeQuota(PAIR_KEY, MONTH_KEY),
+                snackLogRepository.observeSnackLogs(PAIR_KEY, MONTH_KEY)
             ) { quota, logs -> quota to logs.filterNot { it.isUndone } }
                 .collect { (quota, logs) ->
                     _state.update { current ->

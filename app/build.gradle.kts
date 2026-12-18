@@ -39,6 +39,7 @@ android {
         val supabaseAnonKey = secretOf("SUPABASE_ANON_KEY")
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
+        buildConfigField("boolean", "USE_FAKE_BACKEND", secretOf("USE_FAKE_BACKEND").ifBlank { "true" })
     }
 
     buildFeatures {

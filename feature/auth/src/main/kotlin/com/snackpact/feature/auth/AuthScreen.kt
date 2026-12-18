@@ -3,6 +3,7 @@ package com.snackpact.feature.auth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -83,13 +84,26 @@ fun AuthScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = state.otp,
-                        onValueChange = { onIntent(AuthIntent.OtpChanged(it)) },
-                        label = { Text("短信验证码") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = state.otp,
+                            onValueChange = { onIntent(AuthIntent.OtpChanged(it)) },
+                            label = { Text("短信验证码") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { onIntent(AuthIntent.SendOtp) },
+                            enabled = !state.isSendingOtp,
+                            modifier = Modifier.height(56.dp)
+                        ) {
+                            Text(if (state.isSendingOtp) "发送中…" else "获取验证码")
+                        }
+                    }
                     state.errorMessage?.let {
                         Text(it, color = SnackColors.RoseDanger, fontSize = 12.sp)
                     }

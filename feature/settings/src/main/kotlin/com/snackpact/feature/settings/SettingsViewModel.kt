@@ -33,6 +33,11 @@ class SettingsViewModel @Inject constructor(
     private val validateQuotaConfig: ValidateQuotaConfigUseCase
 ) : ViewModel() {
     private val _state = MutableStateFlow(SettingsUiState())
+
+    private companion object {
+        const val PAIR_KEY = "demo_pair_azhe_xiaoju"
+        const val MONTH_KEY = "2026-12"
+    }
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -40,7 +45,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            quotaRepository.observeQuota("demo_pair_azhe_xiaoju", "2026-12").collect { q ->
+            quotaRepository.observeQuota(PAIR_KEY, MONTH_KEY).collect { q ->
                 _state.update {
                     it.copy(
                         totalQuota = q.totalQuota,
@@ -56,7 +61,7 @@ class SettingsViewModel @Inject constructor(
         val next = state.value.totalQuota + delta
         when (val validated = validateQuotaConfig(next, state.value.warnThreshold)) {
             is AppResult.Success -> {
-                quotaRepository.updateQuotaConfig(validated.data.first, validated.data.second)
+                quotaRepository.updateQuotaConfig(PAIR_KEY, MONTH_KEY, validated.data.first, validated.data.second)
                 _messages.tryEmit("月度共享额度已更新为 ${validated.data.first} 次")
             }
             is AppResult.Failure -> _messages.tryEmit(validated.error.message)
@@ -65,7 +70,7 @@ class SettingsViewModel @Inject constructor(
 
     fun toggleNightReminder() = viewModelScope.launch {
         val next = !state.value.nightReminderEnabled
-        quotaRepository.setNightReminder(next)
+        quotaRepository.setNightReminder(PAIR_KEY, MONTH_KEY, next)
         _messages.tryEmit(if (next) "已开启每日 21:30 防破戒提醒" else "已关闭夜间防破戒提醒")
     }
 

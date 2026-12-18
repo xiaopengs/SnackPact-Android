@@ -1,5 +1,6 @@
 package com.snackpact.core.data
 
+import com.snackpact.core.common.AppError
 import com.snackpact.core.common.AppResult
 import com.snackpact.core.common.runCatchingAppResult
 import com.snackpact.core.model.SharedQuota
@@ -11,152 +12,187 @@ import com.snackpact.core.network.WeightLogDto
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.time.LocalDate
+
+private fun QuotaDto.toModel() = SharedQuota(
+    pairKey = pairKey,
+    monthKey = monthKey,
+    totalQuota = totalQuota,
+    usedCount = usedCount,
+    warnThreshold = warnThreshold,
+    nightReminderEnabled = nightReminderEnabled
+)
 
 /**
  * 生产环境 Supabase 实现（配合 supabase/schema.sql 使用）。
- * 通过 AppModule.USE_FAKE_BACKEND = false 即可无缝替换 Fake 实现。
+ * 所有写操作都通过带成员校验的 security definer RPC 完成；
+ * Realtime 订阅在 Flow 取消时主动退订并移除 channel，避免泄漏。
  */
 class SupabaseQuotaRepository(
     private val client: SupabaseClient
 ) : QuotaRepository {
+
     override fun observeQuota(pairKey: String, monthKey: String): Flow<SharedQuota> = flow {
-        val initial = client.from("quotas")
+        suspend fun fetch(): SharedQuota = client.from("quotas")
             .select { filter { eq("pair_key", pairKey); eq("month_key", monthKey) } }
             .decodeSingleOrNull<QuotaDto>()
-        if (initial != null) {
-            emit(SharedQuota(initial.pairKey, initial.monthKey, initial.totalQuota, initial.usedCount, initial.warnThreshold))
-        }
-        val channel = client.channel("quotas-$pairKey")
-        val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-            table = "quotas"
-        }
-        channel.subscribe()
-        changes.collect {
-            val latest = client.from("quotas")
-                .select { filter { eq("pair_key", pairKey); eq("month_key", monthKey) } }
-                .decodeSingleOrNull<QuotaDto>()
-            if (latest != null) {
-                emit(SharedQuota(latest.pairKey, latest.monthKey, latest.totalQuota, latest.usedCount, latest.warnThreshold))
+            ?.toModel()
+            ?: SharedQuota(pairKey = pairKey, monthKey = monthKey, totalQuota = 4, usedCount = 0)
+
+        emit(fetch())
+        val channel = client.channel("quotas-$pairKey-$monthKey")
+        try {
+            val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "quotas"
             }
+            channel.subscribe()
+            changes.collect { emit(fetch()) }
+        } finally {
+            runCatching { channel.unsubscribe() }
+            runCatching { client.realtime.removeChannel(channel) }
         }
     }
 
-    override suspend fun updateQuotaConfig(totalQuota: Int, warnThreshold: Double): AppResult<Unit> =
-        runCatchingAppResult {
-            client.from("quotas").update(
-                buildJsonObject {
-                    put("total_quota", totalQuota)
-                    put("warn_threshold", warnThreshold)
-                }
-            )
-            Unit
-        }
+    override suspend fun updateQuotaConfig(
+        pairKey: String,
+        monthKey: String,
+        totalQuota: Int,
+        warnThreshold: Double
+    ): AppResult<Unit> = runCatchingAppResult {
+        client.postgrest.rpc(
+            function = "set_quota_config",
+            parameters = buildJsonObject {
+                put("p_pair_key", pairKey)
+                put("p_month_key", monthKey)
+                put("p_total_quota", totalQuota)
+                put("p_warn_threshold", warnThreshold)
+            }
+        )
+        Unit
+    }
 
-    override suspend fun setNightReminder(enabled: Boolean): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun setNightReminder(
+        pairKey: String,
+        monthKey: String,
+        enabled: Boolean
+    ): AppResult<Unit> = runCatchingAppResult {
+        client.postgrest.rpc(
+            function = "set_quota_config",
+            parameters = buildJsonObject {
+                put("p_pair_key", pairKey)
+                put("p_month_key", monthKey)
+                put("p_night_reminder_enabled", enabled)
+            }
+        )
+        Unit
+    }
 }
 
 class SupabaseSnackLogRepository(
-    private val client: SupabaseClient,
-    private val currentUserId: String,
-    private val currentAuthorName: String,
-    private val pairKey: String,
-    private val monthKey: String
+    private val client: SupabaseClient
 ) : SnackLogRepository {
+
     override fun observeSnackLogs(pairKey: String, monthKey: String): Flow<List<SnackLog>> = flow {
-        suspend fun fetchAll(): List<SnackLog> =
-            client.from("snack_logs")
+        suspend fun fetchAll(): List<SnackLog> {
+            val uid = requireUserId(client)
+            return client.from("snack_logs")
                 .select {
                     filter {
                         eq("pair_key", pairKey)
                         eq("month_key", monthKey)
                         eq("is_undone", false)
                     }
+                    order("created_at", Order.DESCENDING)
                 }
                 .decodeList<SnackLogDto>()
-                .map { dto ->
-                    SnackLog(
-                        id = dto.id,
-                        pairKey = dto.pairKey,
-                        userId = dto.userId,
-                        authorName = dto.authorName,
-                        note = dto.note,
-                        monthKey = dto.monthKey,
-                        displayTime = dto.createdAt.take(16).replace("T", " "),
-                        epochDay = LocalDate.now().toEpochDay(),
-                        isMine = dto.userId == currentUserId,
-                        canUndo = dto.userId == currentUserId && !dto.isUndone,
-                        isUndone = dto.isUndone
-                    )
-                }
+                .map { snackLogFromDto(it, uid) }
+        }
 
         emit(fetchAll())
-        val channel = client.channel("snack-logs-$pairKey")
-        val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-            table = "snack_logs"
+        val channel = client.channel("snack-logs-$pairKey-$monthKey")
+        try {
+            val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "snack_logs"
+            }
+            channel.subscribe()
+            changes.collect { emit(fetchAll()) }
+        } finally {
+            runCatching { channel.unsubscribe() }
+            runCatching { client.realtime.removeChannel(channel) }
         }
-        channel.subscribe()
-        changes.collect { emit(fetchAll()) }
     }
 
-    override suspend fun checkInSnack(note: String, isPartnerSimulation: Boolean): AppResult<SnackLog> =
-        runCatchingAppResult {
+    override suspend fun checkInSnack(
+        pairKey: String,
+        monthKey: String,
+        note: String,
+        isPartnerSimulation: Boolean
+    ): AppResult<SnackLog> {
+        if (isPartnerSimulation) {
+            return AppResult.Failure(AppError.Validation("真实后端模式不支持模拟搭档打卡"))
+        }
+        return runCatchingAppResult {
+            val uid = requireUserId(client)
             val dto = client.postgrest.rpc(
                 function = "check_in_snack",
                 parameters = buildJsonObject {
                     put("p_pair_key", pairKey)
                     put("p_month_key", monthKey)
                     put("p_note", note)
-                    put("p_author_name", currentAuthorName)
                 }
             ).decodeAs<SnackLogDto>()
-            SnackLog(
-                id = dto.id,
-                pairKey = dto.pairKey,
-                userId = dto.userId,
-                authorName = dto.authorName,
-                note = dto.note,
-                monthKey = dto.monthKey,
-                displayTime = dto.createdAt.take(16).replace("T", " "),
-                epochDay = LocalDate.now().toEpochDay(),
-                isMine = true,
-                canUndo = true
-            )
+            snackLogFromDto(dto, uid).copy(canUndo = true)
         }
+    }
 
-    override suspend fun undoSnackLog(logId: String): AppResult<Unit> = runCatchingAppResult {
-        client.postgrest.rpc(
-            function = "undo_snack_log",
-            parameters = buildJsonObject { put("p_log_id", logId) }
-        )
-        Unit
+    override suspend fun undoSnackLog(logId: String): AppResult<Unit> {
+        val result = runCatchingAppResult {
+            client.postgrest.rpc(
+                function = "undo_snack_log",
+                parameters = buildJsonObject { put("p_log_id", logId) }
+            ).decodeAs<Boolean>()
+        }
+        return when (result) {
+            is AppResult.Success -> if (result.data) {
+                AppResult.Success(Unit)
+            } else {
+                AppResult.Failure(AppError.NotFound("该记录不存在、已撤回或已超过可撤回时间"))
+            }
+            is AppResult.Failure -> result
+        }
     }
 }
 
 class SupabaseWeightLogRepository(
-    private val client: SupabaseClient,
-    private val currentUserId: String
+    private val client: SupabaseClient
 ) : WeightLogRepository {
+
     override fun observeWeightLogs(): Flow<List<WeightLog>> = flow {
+        val uid = requireUserId(client)
         val list = client.from("weight_logs")
-            .select { filter { eq("user_id", currentUserId) } }
+            .select {
+                filter { eq("user_id", uid) }
+                order("recorded_date", Order.ASCENDING)
+            }
             .decodeList<WeightLogDto>()
-            .map { WeightLog(it.id, it.userId, it.weightKg, it.recordedDate.takeLast(5), it.note) }
+            .map(::weightLogFromDto)
         emit(list)
     }
 
     override suspend fun recordWeight(entry: WeightLog): AppResult<Unit> = runCatchingAppResult {
+        val uid = requireUserId(client)
         client.from("weight_logs").insert(
             WeightLogDto(
                 id = entry.id,
-                userId = currentUserId,
+                userId = uid,
                 weightKg = entry.weightKg,
                 recordedDate = entry.dateLabel,
                 note = entry.note

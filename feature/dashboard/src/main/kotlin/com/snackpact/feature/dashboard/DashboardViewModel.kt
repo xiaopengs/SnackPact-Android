@@ -60,6 +60,11 @@ class DashboardViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
+
+    private companion object {
+        const val PAIR_KEY = "demo_pair_azhe_xiaoju"
+        const val MONTH_KEY = "2026-12"
+    }
     val state: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
     private val _effect = MutableSharedFlow<DashboardEffect>(extraBufferCapacity = 16)
@@ -69,8 +74,8 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             val today = LocalDate.now().toEpochDay()
             combine(
-                quotaRepository.observeQuota("demo_pair_azhe_xiaoju", "2026-12"),
-                snackLogRepository.observeSnackLogs("demo_pair_azhe_xiaoju", "2026-12"),
+                quotaRepository.observeQuota(PAIR_KEY, MONTH_KEY),
+                snackLogRepository.observeSnackLogs(PAIR_KEY, MONTH_KEY),
                 weightLogRepository.observeWeightLogs()
             ) { quota, logs, weights ->
                 val activeLogs = logs.filterNot { it.isUndone }
@@ -107,7 +112,7 @@ class DashboardViewModel @Inject constructor(
 
     private fun performCheckIn(isPartner: Boolean) = viewModelScope.launch {
         val note = if (isPartner) "芝士火鸡面（模拟搭档同步）" else state.value.noteInput
-        when (val result = snackLogRepository.checkInSnack(note = note, isPartnerSimulation = isPartner)) {
+        when (val result = snackLogRepository.checkInSnack(PAIR_KEY, MONTH_KEY, note = note, isPartnerSimulation = isPartner)) {
             is AppResult.Success -> {
                 _uiState.update { it.copy(showCheckInSheet = false, noteInput = "") }
                 if (isPartner) {

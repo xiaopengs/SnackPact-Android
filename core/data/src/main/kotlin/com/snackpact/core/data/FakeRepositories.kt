@@ -20,8 +20,8 @@ import java.time.format.DateTimeFormatter
  */
 class FakeSnackPactStore {
     private val todayEpoch = LocalDate.now().toEpochDay()
-    private val pairKey = "demo_pair_azhe_xiaoju"
-    private val monthKey = "2026-12"
+    val pairKey = "demo_pair_azhe_xiaoju"
+    val monthKey = "2026-12"
 
     val userFlow = MutableStateFlow<UserProfile?>(
         UserProfile(
@@ -88,9 +88,19 @@ class FakeSnackPactStore {
 class FakeAuthRepository(private val store: FakeSnackPactStore) : AuthRepository {
     override val currentUser: Flow<UserProfile?> = store.userFlow.asStateFlow()
 
-    override suspend fun loginWithPhone(phone: String, otp: String): AppResult<UserProfile> {
-        if (phone.filter(Char::isDigit).length < 11) {
+    override suspend fun sendOtp(phone: String): AppResult<Unit> {
+        if (phone.filter(Char::isDigit).length != 11) {
             return AppResult.Failure(AppError.Validation("请输入正确的 11 位手机号"))
+        }
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun loginWithPhone(phone: String, otp: String): AppResult<UserProfile> {
+        if (phone.filter(Char::isDigit).length != 11) {
+            return AppResult.Failure(AppError.Validation("请输入正确的 11 位手机号"))
+        }
+        if (otp.trim().length != 6 || otp.any { !it.isDigit() }) {
+            return AppResult.Failure(AppError.Validation("请输入 6 位短信验证码"))
         }
         val profile = UserProfile(
             id = "u_me",
@@ -108,12 +118,16 @@ class FakeAuthRepository(private val store: FakeSnackPactStore) : AuthRepository
         if (inviteCode.isBlank()) {
             return AppResult.Failure(AppError.Validation("请输入搭档邀请码"))
         }
-        val updated = (store.userFlow.value ?: return AppResult.Failure(AppError.Unauthorized()))
-            .copy(
-                partnerId = "u_partner",
-                partnerNickname = "小橘",
-                pairKey = "demo_pair_azhe_xiaoju"
-            )
+        val current = store.userFlow.value
+            ?: return AppResult.Failure(AppError.Unauthorized())
+        if (current.inviteCode.equals(inviteCode.trim(), ignoreCase = true)) {
+            return AppResult.Failure(AppError.Validation("不能绑定自己的邀请码"))
+        }
+        val updated = current.copy(
+            partnerId = "u_partner",
+            partnerNickname = "小橘",
+            pairKey = store.pairKey
+        )
         store.userFlow.value = updated
         return AppResult.Success(updated)
     }
@@ -132,14 +146,23 @@ class FakeQuotaRepository(private val store: FakeSnackPactStore) : QuotaReposito
     override fun observeQuota(pairKey: String, monthKey: String): Flow<SharedQuota> =
         store.quotaFlow.asStateFlow()
 
-    override suspend fun updateQuotaConfig(totalQuota: Int, warnThreshold: Double): AppResult<Unit> {
+    override suspend fun updateQuotaConfig(
+        pairKey: String,
+        monthKey: String,
+        totalQuota: Int,
+        warnThreshold: Double
+    ): AppResult<Unit> {
         store.quotaFlow.update {
             it.copy(totalQuota = totalQuota, warnThreshold = warnThreshold)
         }
         return AppResult.Success(Unit)
     }
 
-    override suspend fun setNightReminder(enabled: Boolean): AppResult<Unit> {
+    override suspend fun setNightReminder(
+        pairKey: String,
+        monthKey: String,
+        enabled: Boolean
+    ): AppResult<Unit> {
         store.quotaFlow.update { it.copy(nightReminderEnabled = enabled) }
         return AppResult.Success(Unit)
     }
@@ -149,16 +172,21 @@ class FakeSnackLogRepository(private val store: FakeSnackPactStore) : SnackLogRe
     override fun observeSnackLogs(pairKey: String, monthKey: String): Flow<List<SnackLog>> =
         store.snackLogsFlow.asStateFlow()
 
-    override suspend fun checkInSnack(note: String, isPartnerSimulation: Boolean): AppResult<SnackLog> {
+    override suspend fun checkInSnack(
+        pairKey: String,
+        monthKey: String,
+        note: String,
+        isPartnerSimulation: Boolean
+    ): AppResult<SnackLog> {
         val nowTime = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
         val nowDate = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-dd"))
         val item = SnackLog(
             id = "s_${System.currentTimeMillis()}",
-            pairKey = store.quotaFlow.value.pairKey,
+            pairKey = pairKey,
             userId = if (isPartnerSimulation) "u_partner" else "u_me",
             authorName = if (isPartnerSimulation) "小橘" else "我 (阿哲)",
             note = note.ifBlank { "夜宵打卡" },
-            monthKey = store.quotaFlow.value.monthKey,
+            monthKey = monthKey,
             displayTime = "$nowDate $nowTime",
             epochDay = LocalDate.now().toEpochDay(),
             isMine = !isPartnerSimulation,

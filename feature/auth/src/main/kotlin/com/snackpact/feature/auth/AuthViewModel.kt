@@ -22,6 +22,7 @@ data class AuthUiState(
     val myInviteCode: String = "SNACK-8842",
     val step: AuthStep = AuthStep.LOGIN,
     val isSubmitting: Boolean = false,
+    val isSendingOtp: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -31,6 +32,7 @@ sealed interface AuthIntent {
     data class PhoneChanged(val value: String) : AuthIntent
     data class OtpChanged(val value: String) : AuthIntent
     data class InviteCodeChanged(val value: String) : AuthIntent
+    data object SendOtp : AuthIntent
     data object SubmitLogin : AuthIntent
     data object SubmitBind : AuthIntent
     data object BackToLogin : AuthIntent
@@ -57,12 +59,28 @@ class AuthViewModel @Inject constructor(
             is AuthIntent.OtpChanged -> _state.update { it.copy(otp = intent.value, errorMessage = null) }
             is AuthIntent.InviteCodeChanged -> _state.update { it.copy(inviteCodeInput = intent.value, errorMessage = null) }
             AuthIntent.BackToLogin -> _state.update { it.copy(step = AuthStep.LOGIN, errorMessage = null) }
+            AuthIntent.SendOtp -> sendOtp()
             AuthIntent.SubmitLogin -> submitLogin()
             AuthIntent.SubmitBind -> submitBind()
         }
     }
 
+    private fun sendOtp() = viewModelScope.launch {
+        if (state.value.isSendingOtp) return@launch
+        _state.update { it.copy(isSendingOtp = true, errorMessage = null) }
+        when (val result = authRepository.sendOtp(state.value.phone)) {
+            is AppResult.Success -> {
+                _state.update { it.copy(isSendingOtp = false) }
+                _effect.tryEmit(AuthEffect.ShowMessage("验证码已发送，请查收短信"))
+            }
+            is AppResult.Failure -> _state.update {
+                it.copy(isSendingOtp = false, errorMessage = result.error.message)
+            }
+        }
+    }
+
     private fun submitLogin() = viewModelScope.launch {
+        if (state.value.isSubmitting) return@launch
         _state.update { it.copy(isSubmitting = true, errorMessage = null) }
         when (val result = authRepository.loginWithPhone(state.value.phone, state.value.otp)) {
             is AppResult.Success -> _state.update {
@@ -79,6 +97,7 @@ class AuthViewModel @Inject constructor(
     }
 
     private fun submitBind() = viewModelScope.launch {
+        if (state.value.isSubmitting) return@launch
         _state.update { it.copy(isSubmitting = true, errorMessage = null) }
         when (val result = authRepository.bindPartner(state.value.inviteCodeInput)) {
             is AppResult.Success -> {
