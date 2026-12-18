@@ -1,6 +1,8 @@
 package com.snackpact.feature.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,7 +45,11 @@ fun SettingsRoute(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(SnackColors.SurfaceBg).padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SnackColors.SurfaceBg)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("搭档与配额设置", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = SnackColors.TextPrimary)
@@ -52,14 +58,21 @@ fun SettingsRoute(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
-                        Text("搭档：${state.partnerName}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("已双向绑定 · 实时同步中", fontSize = 11.sp, color = SnackColors.EmeraldPrimary)
+                        if (state.isBound) {
+                            Text("搭档：${state.partnerName ?: "搭档"}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("已双向绑定 · 实时同步中", fontSize = 11.sp, color = SnackColors.EmeraldPrimary)
+                        } else {
+                            Text("尚未绑定搭档", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("绑定后即可共享月度配额", fontSize = 11.sp, color = SnackColors.TextSecondary)
+                        }
                     }
-                    TextButton(onClick = viewModel::openUnbindDialog) {
-                        Text("解绑", color = SnackColors.RoseDanger)
+                    if (state.isBound) {
+                        TextButton(onClick = viewModel::openUnbindDialog) {
+                            Text("解绑", color = SnackColors.RoseDanger)
+                        }
                     }
                 }
-                Text("我的邀请码：${state.myInviteCode}", fontSize = 12.sp, color = SnackColors.TextSecondary)
+                Text("我的邀请码：${state.myInviteCode.ifBlank { "登录后生成" }}", fontSize = 12.sp, color = SnackColors.TextSecondary)
             }
         }
 
@@ -94,17 +107,17 @@ fun SettingsRoute(
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth().height(46.dp)
         ) {
-            Text("预览登录与邀请码绑定流程")
+            Text(if (state.isBound) "切换账号 / 预览登录流程" else "去绑定搭档")
         }
     }
 
     if (state.showUnbindDialog) {
         SnackConfirmDialog(
             title = "确认解除搭档绑定？",
-            message = "解绑后将不再共享本月夜宵配额与实时状态同步。",
+            message = "解绑后将不再与「${state.partnerName ?: "搭档"}」共享本月夜宵配额与实时状态同步。",
             confirmText = "确认解绑",
             isDestructive = true,
-            onConfirm = { viewModel.confirmUnbind(onUnbound = onOpenAuth) },
+            onConfirm = viewModel::confirmUnbind,
             onDismiss = viewModel::closeUnbindDialog
         )
     }

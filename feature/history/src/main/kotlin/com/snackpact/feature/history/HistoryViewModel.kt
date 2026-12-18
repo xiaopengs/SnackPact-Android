@@ -3,11 +3,14 @@ package com.snackpact.feature.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.snackpact.core.common.AppResult
+import com.snackpact.core.data.AuthRepository
 import com.snackpact.core.data.QuotaRepository
 import com.snackpact.core.data.SnackLogRepository
 import com.snackpact.core.model.LogFilter
 import com.snackpact.core.model.SnackLog
+import com.snackpact.core.model.UserProfile
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -15,29 +18,37 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.YearMonth
 import javax.inject.Inject
 
 data class HistoryUiState(
     val filter: LogFilter = LogFilter.ALL,
     val allLogs: List<SnackLog> = emptyList(),
     val filteredLogs: List<SnackLog> = emptyList(),
-    val totalQuota: Int = 4,
-    val usedCount: Int = 0
+    val totalQuota: Int = 0,
+    val usedCount: Int = 0,
+    val partnerName: String? = null,
+    val isBound: Boolean = false
 )
 
+private data class HistorySnapshot(
+    val user: UserProfile?,
+    val totalQuota: Int?,
+    val logs: List<SnackLog>
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
+    authRepository: AuthRepository,
     quotaRepository: QuotaRepository,
     private val snackLogRepository: SnackLogRepository
 ) : ViewModel() {
     private val _state = MutableStateFlow(HistoryUiState())
-
-    private companion object {
-        const val PAIR_KEY = "demo_pair_azhe_xiaoju"
-        const val MONTH_KEY = "2026-12"
-    }
     val state: StateFlow<HistoryUiState> = _state.asStateFlow()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -45,20 +56,32 @@ class HistoryViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            combine(
-                quotaRepository.observeQuota(PAIR_KEY, MONTH_KEY),
-                snackLogRepository.observeSnackLogs(PAIR_KEY, MONTH_KEY)
-            ) { quota, logs -> quota to logs.filterNot { it.isUndone } }
-                .collect { (quota, logs) ->
-                    _state.update { current ->
-                        current.copy(
-                            allLogs = logs,
-                            filteredLogs = applyFilter(logs, current.filter),
-                            totalQuota = quota.totalQuota,
-                            usedCount = logs.size
-                        )
+            authRepository.currentUser.flatMapLatest { user ->
+                val pairKey = user?.pairKey
+                if (user == null || pairKey == null) {
+                    flowOf(HistorySnapshot(user = user, totalQuota = null, logs = emptyList()))
+                } else {
+                    val monthKey = YearMonth.now().toString()
+                    combine(
+                        quotaRepository.observeQuota(pairKey, monthKey),
+                        snackLogRepository.observeSnackLogs(pairKey, monthKey)
+                    ) { quota, logs ->
+                        HistorySnapshot(user = user, totalQuota = quota.totalQuota, logs = logs)
                     }
                 }
+            }.collect { snapshot ->
+                val logs = snapshot.logs.filterNot { it.isUndone }
+                _state.update { current ->
+                    current.copy(
+                        allLogs = logs,
+                        filteredLogs = applyFilter(logs, current.filter),
+                        totalQuota = snapshot.totalQuota ?: 0,
+                        usedCount = logs.size,
+                        partnerName = snapshot.user?.partnerNickname,
+                        isBound = snapshot.user?.pairKey != null
+                    )
+                }
+            }
         }
     }
 

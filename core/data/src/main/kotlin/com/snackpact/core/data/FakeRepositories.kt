@@ -12,16 +12,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 /**
  * 内存级 Fake 数据源：
  * 让原型在未配置 Supabase Key 的情况下也能在 Android Studio 模拟器/真机上完整体验双人实时同步与全部交互。
+ * 月份与演示日期均基于运行时的真实日期生成，不会写死在某个月份。
  */
 class FakeSnackPactStore {
-    private val todayEpoch = LocalDate.now().toEpochDay()
+    private val today: LocalDate = LocalDate.now()
+    private val todayEpoch: Long = today.toEpochDay()
     val pairKey = "demo_pair_azhe_xiaoju"
-    val monthKey = "2026-12"
+    val monthKey: String = YearMonth.from(today).toString()
+
+    private fun displayTime(daysAgo: Long, time: String): String =
+        today.minusDays(daysAgo).format(DateTimeFormatter.ofPattern("MM-dd")) + " " + time
+
+    private fun weightDate(daysAgo: Long): String =
+        today.minusDays(daysAgo).format(DateTimeFormatter.ofPattern("MM-dd"))
 
     val userFlow = MutableStateFlow<UserProfile?>(
         UserProfile(
@@ -54,7 +63,7 @@ class FakeSnackPactStore {
                 authorName = "我 (阿哲)",
                 note = "烧烤 + 冰可乐",
                 monthKey = monthKey,
-                displayTime = "12-05 22:40",
+                displayTime = displayTime(7, "22:40"),
                 epochDay = todayEpoch - 7,
                 isMine = true,
                 canUndo = false
@@ -66,7 +75,7 @@ class FakeSnackPactStore {
                 authorName = "小橘",
                 note = "微辣螺蛳粉",
                 monthKey = monthKey,
-                displayTime = "12-02 23:15",
+                displayTime = displayTime(10, "23:15"),
                 epochDay = todayEpoch - 10,
                 isMine = false,
                 canUndo = false
@@ -76,11 +85,11 @@ class FakeSnackPactStore {
 
     val weightLogsFlow = MutableStateFlow(
         listOf(
-            WeightLog("w1", "u_me", 64.2, "11-16"),
-            WeightLog("w2", "u_me", 63.8, "11-21"),
-            WeightLog("w3", "u_me", 63.3, "11-26"),
-            WeightLog("w4", "u_me", 62.9, "12-01"),
-            WeightLog("w5", "u_me", 62.4, "12-06")
+            WeightLog("w1", "u_me", 64.2, weightDate(32)),
+            WeightLog("w2", "u_me", 63.8, weightDate(27)),
+            WeightLog("w3", "u_me", 63.3, weightDate(22)),
+            WeightLog("w4", "u_me", 62.9, weightDate(17)),
+            WeightLog("w5", "u_me", 62.4, weightDate(12))
         )
     )
 }
@@ -180,11 +189,13 @@ class FakeSnackLogRepository(private val store: FakeSnackPactStore) : SnackLogRe
     ): AppResult<SnackLog> {
         val nowTime = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
         val nowDate = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-dd"))
+        val me = store.userFlow.value
+        val partnerName = me?.partnerNickname ?: "搭档"
         val item = SnackLog(
             id = "s_${System.currentTimeMillis()}",
             pairKey = pairKey,
             userId = if (isPartnerSimulation) "u_partner" else "u_me",
-            authorName = if (isPartnerSimulation) "小橘" else "我 (阿哲)",
+            authorName = if (isPartnerSimulation) partnerName else "我 (${me?.nickname ?: "我"})",
             note = note.ifBlank { "夜宵打卡" },
             monthKey = monthKey,
             displayTime = "$nowDate $nowTime",

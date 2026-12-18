@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 data class WeightUiState(
@@ -24,7 +26,7 @@ data class WeightUiState(
     val deltaKg: Double = -1.8,
     val showAddSheet: Boolean = false,
     val weightInput: String = "62.1",
-    val dateInput: String = "12-18",
+    val dateInput: String = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-dd")),
     val noteInput: String = "",
     val badges: List<MilestoneBadge> = listOf(
         MilestoneBadge("b1", "7天克制达人", "已解锁", true),

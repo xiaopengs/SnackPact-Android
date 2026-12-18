@@ -50,7 +50,7 @@ fun HistoryRoute(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = state.filter == LogFilter.ALL, onClick = { viewModel.setFilter(LogFilter.ALL) }, label = { Text("全部") })
             FilterChip(selected = state.filter == LogFilter.ME, onClick = { viewModel.setFilter(LogFilter.ME) }, label = { Text("我的") })
-            FilterChip(selected = state.filter == LogFilter.PARTNER, onClick = { viewModel.setFilter(LogFilter.PARTNER) }, label = { Text("小橘") })
+            FilterChip(selected = state.filter == LogFilter.PARTNER, onClick = { viewModel.setFilter(LogFilter.PARTNER) }, label = { Text(state.partnerName ?: "搭档") })
         }
 
         Surface(
@@ -65,6 +65,16 @@ fun HistoryRoute(
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (state.filteredLogs.isEmpty()) {
+                item {
+                    Text(
+                        text = if (state.isBound) "暂无打卡记录，保持自律中 💪" else "绑定搭档后即可同步双方的夜宵打卡记录",
+                        color = SnackColors.TextSecondary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(vertical = 24.dp)
+                    )
+                }
+            }
             items(state.filteredLogs, key = { it.id }) { log ->
                 SnackLogItemRow(
                     log = log,

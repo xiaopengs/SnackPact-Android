@@ -83,8 +83,8 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("阿哲 & 小橘", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = SnackColors.TextPrimary)
-                    Text("${state.quota.monthKey} · 实时共享配额", fontSize = 12.sp, color = SnackColors.EmeraldPrimary)
+                    Text(if (state.isBound) "${state.myNickname} & ${state.partnerNickname ?: "搭档"}" else "未绑定搭档", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = SnackColors.TextPrimary)
+                    Text(if (state.isBound) "${state.quota.monthKey} · 实时共享配额" else "前往「设置」绑定搭档后开启共享配额", fontSize = 12.sp, color = SnackColors.EmeraldPrimary)
                 }
                 Surface(color = SnackColors.CardBg, shape = RoundedCornerShape(14.dp)) {
                     Text(
@@ -126,6 +126,7 @@ fun DashboardScreen(
                     }
                     Button(
                         onClick = { onIntent(DashboardIntent.OpenCheckInSheet) },
+                        enabled = state.isBound,
                         colors = ButtonDefaults.buttonColors(containerColor = btnColor),
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(16.dp)
@@ -136,12 +137,14 @@ fun DashboardScreen(
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { onIntent(DashboardIntent.SimulatePartnerCheckIn) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text("模拟搭档「小橘」实时打卡", fontSize = 12.sp)
+                    if (state.isBound) {
+                        OutlinedButton(
+                            onClick = { onIntent(DashboardIntent.SimulatePartnerCheckIn) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("模拟搭档「${state.partnerNickname ?: "搭档"}」实时打卡", fontSize = 12.sp)
+                        }
                     }
                 }
             }
@@ -152,12 +155,12 @@ fun DashboardScreen(
                 Surface(onClick = onGoWeight, color = SnackColors.CardBg, shape = RoundedCornerShape(18.dp), modifier = Modifier.weight(1f)) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text("记体重", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SnackColors.TextPrimary)
-                        Text("当前 %.1f kg".format(state.latestWeightKg), fontSize = 11.sp, color = SnackColors.TextSecondary)
+                        Text(state.latestWeightKg?.let { "当前 %.1f kg".format(it) } ?: "暂无记录", fontSize = 11.sp, color = SnackColors.TextSecondary)
                     }
                 }
                 Surface(onClick = { onIntent(DashboardIntent.EncouragePartner) }, color = SnackColors.CardBg, shape = RoundedCornerShape(18.dp), modifier = Modifier.weight(1f)) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text("鼓励小橘", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SnackColors.TextPrimary)
+                        Text("鼓励${state.partnerNickname ?: "搭档"}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SnackColors.TextPrimary)
                         Text("发送早睡提醒", fontSize = 11.sp, color = SnackColors.TextSecondary)
                     }
                 }
