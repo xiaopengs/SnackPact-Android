@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#059669">
+  <title>SnackPact · 夜宵契约 交互原型</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <!-- 登录 / 绑定搭档 -->
+  <section class="screen screen-auth" id="screen-auth" hidden>
+    <div class="auth-inner">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </div>
+        <div class="brand-text">SNACKPACT · PROTOTYPE</div>
+      </div>
+      <h1 class="auth-title">夜宵契约</h1>
+      <p class="auth-sub">和搭档共享月度夜宵配额，实时同步、互相监督。</p>
+
+      <div id="auth-login">
+        <div class="card auth-card">
+          <label class="field">
+            <span>手机号（Supabase Auth）</span>
+            <input id="in-phone" inputmode="numeric" value="13800138000" autocomplete="off" aria-label="手机号">
+          </label>
+          <div class="otp-row">
+            <label class="field">
+              <span>短信验证码</span>
+              <input id="in-otp" inputmode="numeric" value="684210" autocomplete="off" aria-label="短信验证码">
+            </label>
+            <button class="text-btn otp-btn" id="btn-send-otp" type="button">获取验证码</button>
+          </div>
+          <p class="form-error" id="login-error" hidden></p>
+          <button class="btn btn-primary btn-block" id="btn-login" type="button">登录并绑定搭档</button>
+        </div>
+      </div>
+
+      <div id="auth-bind" hidden>
+        <div class="invite-card">
+          <div class="invite-label">我的专属邀请码</div>
+          <div class="invite-code">SNACK-8842</div>
+        </div>
+        <div class="card auth-card">
+          <label class="field">
+            <span>输入搭档邀请码</span>
+            <input id="in-invite" value="ORANGE-2026" autocomplete="off" aria-label="搭档邀请码">
+          </label>
+          <p class="form-error" id="bind-error" hidden></p>
+          <button class="btn btn-dark btn-block" id="btn-bind" type="button">立即绑定并进入首页</button>
+          <button class="text-btn center" id="btn-back-login" type="button">返回上一步</button>
+        </div>
+      </div>
+
+      <button class="text-btn center skip" id="btn-skip" type="button">跳过并返回仪表盘预览</button>
+    </div>
+  </section>
+
+  <!-- 首页 / 记录 / 体重 / 设置 -->
+  <section class="screen" id="screen-dashboard" hidden></section>
+  <section class="screen" id="screen-history" hidden></section>
+  <section class="screen" id="screen-weight" hidden></section>
+  <section class="screen" id="screen-settings" hidden></section>
+
+  <nav class="tabbar" id="tabbar" hidden aria-label="底部导航">
+    <button class="tab" type="button" data-goto="dashboard" aria-label="首页">
+      <svg viewBox="0 0 24 24"><path d="M3.5 10.5L12 3.5l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 20v-5.5h5V20"/></svg>
+      <span>首页</span>
+    </button>
+    <button class="tab" type="button" data-goto="history" aria-label="记录">
+      <svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.1"/><circle cx="4" cy="12" r="1.1"/><circle cx="4" cy="18" r="1.1"/></svg>
+      <span>记录</span>
+    </button>
+    <button class="tab" type="button" data-goto="weight" aria-label="体重">
+      <svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M5 15l4.5-4.5 3.5 3L19 7.5"/><path d="M15.5 7.5H19V11"/></svg>
+      <span>体重</span>
+    </button>
+    <button class="tab" type="button" data-goto="settings" aria-label="设置">
+      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+      <span>设置</span>
+    </button>
+  </nav>
+
+  <!-- 遮罩与弹层 -->
+  <div class="scrim" id="scrim" hidden></div>
+
+  <div class="sheet" id="sheet-checkin" hidden role="dialog" aria-modal="true" aria-label="记录一次夜宵">
+    <div class="sheet-handle"></div>
+    <h2 class="sheet-title">记录一次夜宵</h2>
+    <p class="sheet-warn" id="checkin-warn" hidden>本月共享额度已用完！继续打卡将触发超限警示。</p>
+    <label class="field">
+      <span>吃了什么？（可选）</span>
+      <input id="in-checkin-note" placeholder="例如：泡面加蛋" autocomplete="off">
+    </label>
+    <button class="btn btn-primary btn-block" id="btn-checkin-confirm" type="button">确认打卡并扣减 1 次额度</button>
+    <div class="sheet-space"></div>
+  </div>
+
+  <div class="sheet" id="sheet-weight" hidden role="dialog" aria-modal="true" aria-label="记录今日体重">
+    <div class="sheet-handle"></div>
+    <h2 class="sheet-title">记录今日体重</h2>
+    <label class="field">
+      <span>体重 (kg)</span>
+      <input id="in-w-kg" inputmode="decimal" placeholder="例如：62.1" autocomplete="off" data-wform="kg">
+    </label>
+    <label class="field">
+      <span>日期 (MM-DD)</span>
+      <input id="in-w-date" inputmode="numeric" autocomplete="off" data-wform="date">
+    </label>
+    <label class="field">
+      <span>备注（可选）</span>
+      <input id="in-w-note" maxlength="100" placeholder="例如：睡前称重" autocomplete="off" data-wform="note">
+    </label>
+    <button class="btn btn-dark btn-block" id="btn-weight-save" type="button">保存体重记录</button>
+    <div class="sheet-space"></div>
+  </div>
+
+  <div class="dialog-layer" id="dialog-unbind" hidden role="alertdialog" aria-modal="true" aria-label="确认解除搭档绑定">
+    <div class="dialog">
+      <h3>确认解除搭档绑定？</h3>
+      <p id="unbind-msg">解绑后将不再共享本月夜宵配额与实时状态同步。</p>
+      <div class="dialog-actions">
+        <button class="text-btn" id="btn-unbind-cancel" type="button">取消</button>
+        <button class="btn btn-danger" id="btn-unbind-confirm" type="button">确认解绑</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

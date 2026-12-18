@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SnackPact · 夜宵契约 — Android 原型设计</title>
+  <meta name="description" content="SnackPact（夜宵契约）Android 应用交互原型：登录绑定、共享夜宵配额、三态预警、打卡撤回、体重趋势与 21:30 防破戒提醒。">
+  <meta name="theme-color" content="#059669">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23059669'/%3E%3Cpath d='M9 16.5l4.2 4.2L23 10.5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="SnackPact 原型设计首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      </span>
+      <span>SnackPact</span>
+      <span class="brand-pill">原型设计</span>
+    </a>
+    <nav class="topnav" aria-label="页面导航">
+      <a class="nav-link" href="#prototype">交互原型</a>
+      <a class="nav-link" href="#screens">页面总览</a>
+      <a class="nav-link" href="#specs">页面规格</a>
+      <a class="nav-link" href="#design">设计规范</a>
+      <a class="nav-link" href="#flow">导航架构</a>
+      <a class="gh" href="https://github.com/xiaopengs/SnackPact-Android" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <span class="eyebrow"><span class="dot" aria-hidden="true"></span>Android 原型设计 · Interactive Prototype</span>
+      <h1 class="hero-title">夜宵契约 <span class="grad">SnackPact</span></h1>
+      <p class="hero-lead">
+        两个人共享一份月度夜宵配额：打卡扣减、10 分钟内可撤回、三态超限预警、搭档实时同步、体重趋势与 21:30 防破戒提醒。
+        下面是与 Jetpack Compose 实现逐一对应的可交互原型 —— 不是静态截图，可以直接点。
+      </p>
+      <div class="hero-actions">
+        <a class="sbtn sbtn-primary" href="#prototype">
+          体验交互原型
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+        </a>
+        <a class="sbtn sbtn-ghost" href="#screens">查看全部页面</a>
+        <a class="sbtn sbtn-ghost" href="https://github.com/xiaopengs/SnackPact-Android" target="_blank" rel="noopener">源码仓库 ↗</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hstat"><b>6</b><span>核心页面与弹层</span></div>
+        <div class="hstat"><b>3</b><span>三态额度预警</span></div>
+        <div class="hstat"><b>13</b><span>Gradle 模块</span></div>
+        <div class="hstat"><b>24</b><span>JVM 单元测试</span></div>
+        <div class="hstat"><b>2.4 MB</b><span>Release 包（R8 裁剪）</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INTERACTIVE PROTOTYPE -->
+  <section class="section section-alt" id="prototype">
+    <div class="wrap">
+      <div class="sec-head-site">
+        <span class="kicker">01 · Interactive Prototype</span>
+        <h2>可交互原型：像真机一样点一遍</h2>
+        <p>左侧是完整可操作的手机原型，右侧可以一键切换额度场景、直达任意页面，并实时看到状态变化。所有校验与业务规则（三态预警、10 分钟撤回、额度下限、日期校验）都与 Android 端用例保持一致。</p>
+      </div>
+
+      <div class="proto-grid">
+        <div class="proto-stage">
+          <div class="phone-shell">
+            <iframe id="protoFrame" src="prototype/index.html?screen=dashboard" title="SnackPact 可交互原型" loading="eager"></iframe>
+          </div>
+          <p class="stage-hint">支持点击、输入与滚动：试试打卡、撤回、模拟搭档打卡，或到设置里调额度与解绑。</p>
+        </div>
+
+        <aside class="proto-panel">
+          <div class="panel-card">
+            <h3>演示场景</h3>
+            <p class="pdesc">切换额度状态，观察配额环颜色、预警横幅、主按钮文案与状态提示的联动。</p>
+            <div class="seg" role="group" aria-label="演示场景">
+              <button type="button" data-scenario="normal" class="active">正常</button>
+              <button type="button" data-scenario="warning">预警 · 剩 1 次</button>
+              <button type="button" data-scenario="exceeded">超限 · 已用 5 次</button>
+              <button type="button" data-scenario="unbound">未绑定</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3>页面直达</h3>
+            <p class="pdesc">跳转到任意页面与步骤；也可以在原型内部用底部导航切换。</p>
+            <div class="jump-grid">
+              <button type="button" data-goto-proto="auth">登录 OTP</button>
+              <button type="button" data-goto-proto="bind">绑定搭档</button>
+              <button type="button" data-goto-proto="dashboard">首页仪表盘</button>
+              <button type="button" data-goto-proto="history">打卡记录</button>
+              <button type="button" data-goto-proto="weight">体重与激励</button>
+              <button type="button" data-goto-proto="settings">搭档与设置</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3>实时状态</h3>
+            <p class="pdesc">来自原型内部状态（与 <code class="inl">MviViewModel</code> 的 UiState 字段一一对应）。</p>
+            <div class="state-grid" aria-live="polite">
+              <div class="state-cell"><span>当前页面</span><b id="st-screen">首页</b></div>
+              <div class="state-cell"><span>绑定状态</span><b id="st-bound">已绑定小橘</b></div>
+              <div class="state-cell"><span>共享额度</span><b id="st-quota">已用 2 / 4</b></div>
+              <div class="state-cell"><span>剩余可用</span><b id="st-remain">2 次</b></div>
+              <div class="state-cell"><span>额度状态</span><b id="st-status" class="ok">正常</b></div>
+              <div class="state-cell"><span>连续自律</span><b id="st-streak">3 天</b></div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3>建议体验的 6 个交互</h3>
+            <ol class="try-list">
+              <li><span class="num">1</span><span>首页点「夜宵打卡」→ 填写备注并确认：额度 -1、记录置顶、出现「撤回」按钮。</span></li>
+              <li><span class="num">2</span><span>紧接着点「撤回」：记录移除、共享额度 +1，并出现恢复提示。</span></li>
+              <li><span class="num">3</span><span>点「模拟搭档实时打卡」：搭档记录实时插入，额度同步 -1。</span></li>
+              <li><span class="num">4</span><span>切到「超限」场景查看红色预警与「超限夜宵打卡（需确认）」按钮；切到「未绑定」查看空态与禁用态。</span></li>
+              <li><span class="num">5</span><span>设置页连续点「-」：总额度低于本月已用次数会被拦截；开启/关闭 21:30 提醒开关会给出轻提示。</span></li>
+              <li><span class="num">6</span><span>体重页点「+ 记体重」：输入 <code class="inl">999</code> 或日期 <code class="inl">02-30</code> 会被校验拦截，合法数据会刷新趋势图与徽章。</span></li>
+            </ol>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN GALLERY -->
+  <section class="section" id="screens">
+    <div class="wrap">
+      <div class="sec-head-site">
+        <span class="kicker">02 · Screen Overview</span>
+        <h2>全部页面与关键状态</h2>
+        <p>九个关键画面按真实设计令牌 1:1 还原，每个画面都是独立可交互的原型实例，可以直接在卡片里操作。</p>
+      </div>
+
+      <div class="gallery">
+        <article class="shot">
+          <div class="shot-head">
+            <span class="shot-index">01</span>
+            <div>
+              <h3>登录 · 手机 OTP</h3>
+              <p>手机号 + 6 位短信验证码，「获取验证码」带发送中态；错误提示内联展示。</p>
+            </div>
+          </div>
+          <div class="shot-stage">
+            <div class="mini-wrap"><iframe src="prototype/index.html?screen=auth" title="登录页原型" loading="lazy"></iframe></div>
+          </div>
+        </article>
+
+        <article class="shot">
+          <div class="shot-head">
+            <span class="shot-index">02</span>
+            <div>
+              <h3>绑定搭档 <span class="tag tag-warning">auth · bind</span></h3>
+              <p>展示我的邀请码，输入对方邀请码完成双向绑定；支持返回上一步与跳过预览。</p>
+            </div>
+          </div>
+          <div class="shot-stage">
+            <div class="mini-wrap"><iframe src="prototype/index.html?screen=bind" title="绑定搭档原型" loading="lazy"></iframe></div>
+          </div>
+        </article>
+
+        <article class="shot">
+          <div class="shot-head">
+            <span class="shot-index">03</span>
+            <div>
+              <h3>首页 · 正常态 <span class="tag tag-normal">NORMAL</span></h3>
+              <p>头像式配额环、连续自律天数、主打卡按钮、搭档模拟入口与最近动态。</p>
+            </div>
+          </div>
+          <div class="shot-stage">
+            <div class="mini-wrap"><iframe src="prototype/index.html?screen=dashboard&scenario=normal" title="首页正常态原型" loading="lazy"></iframe></div>
+          </div>
+        </article>
+
+        <article class="shot">
+          <div class="shot-head">
+            <span class="shot-index">04</span>
+            <div>
+              <h3>首页 · 预警态 <span class="tag tag-warning">WARNING</span></h3>
+              <p>剩余 ≤ 1 次或已用比例达到 80% 阈值：环变琥珀色，顶部出现预警横幅。</p>
+            </div>
+          </div>
+          <div class="shot-stage">
+            <div class="mini-wrap"><iframe src="prototype/index.html?screen=dashboard&scenario=warning" title="首页预警态原型" loading="lazy"></iframe></div>
+          </div>
+        </article>
+
+        <article class="shot">
+          <div class="shot-head">
+            <span class="shot-index">05</span>
+            <div>
+              <h3>首页 · 超限态 <span class="tag tag-exceeded">EXCEEDED</span></h3>
+              <p>已用 ≥ 总额度：红色警示并显示超限次数，主按钮改为「超限夜宵打卡（需确认）」。</p>
+            </div>
+          </div>
+          <div class="shot-stage">
+            <div class="mini-wrap"><iframe src="prototype/index.html?screen=dashboard&scenario=exceeded" title="首页超限态原型" loading="lazy"></iframe></div>
+          </div>
+        </article>
+
+        <article class="shot">
+          <div class="shot-head">
+            <span class="shot-index">06</span>
+            <div>
+              <h3>打卡底部弹层 <span class="tag tag-muted">ModalBottomSheet</span></h3>
+              <p>记录夜宵备注并确认；额度已用完时在弹层内给出红色二次警示。</p>
+            </div>
+          </div>
+          <div class="shot-stage">
+            <div class="mini-wrap"><iframe src="prototype/index.html?screen=dashboard&scenario=warning&sheet=checkin" title="打卡弹层原型" loading="lazy"></iframe></div>
+          </div>
+        </article>
+
+        <article class="shot">
+          <div class="shot-head">
+            <span class="shot-index">07</span>
+            <div>
+              <h3>打卡历史记录</h3>
+              <p>「全部 / 我的 / 搭档」筛选、本月累计消耗统计；本人 10 分钟内的记录可撤回。</p>
+            </div>
+          </div>
+          <div class="shot-stage">
+            <div class="mini-wrap"><iframe src="prototype/index.html?screen=history&scenario=normal" title="打卡历史原型" loading="lazy"></iframe></div>
+          </div>
+        </article>
+
+        <article class="shot">
+          <div class="shot-head">
+            <span class="shot-index">08</span>
+            <div>
+              <h3>体重与自律激励</h3>
+              <p>最新体重、阶段变化、趋势折线、近期记录与里程碑徽章；右上角可新增体重。</p>
+            </div>
+          </div>
+          <div class="shot-stage">
+            <div class="mini-wrap"><iframe src="prototype/index.html?screen=weight" title="体重页原型" loading="lazy"></iframe></div>
+          </div>
+        </article>
+
+        <article class="shot">
+          <div class="shot-head">
+            <span class="shot-index">09</span>
+            <div>
+              <h3>搭档与配额设置</h3>
+              <p>搭档绑定卡片、月度额度步进器、21:30 提醒开关、解绑确认与切换账号入口。</p>
+            </div>
+          </div>
+          <div class="shot-stage">
+            <div class="mini-wrap"><iframe src="prototype/index.html?screen=settings" title="设置页原型" loading="lazy"></iframe></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE SPECS -->
+  <section class="section section-alt" id="specs">
+    <div class="wrap">
+      <div class="sec-head-site">
+        <span class="kicker">03 · Page Specifications</span>
+        <h2>页面规格与状态覆盖</h2>
+        <p>每一页都对应一个 feature 模块的 Screen + MVI ViewModel，状态由不可变 UiState 驱动，交互以 Intent 收敛。</p>
+      </div>
+
+      <div class="table-shell">
+        <div class="table-scroll">
+          <table class="spec">
+            <thead>
+              <tr>
+                <th>页面 / 路由</th>
+                <th>核心组件</th>
+                <th>覆盖状态</th>
+                <th>关键交互与规则</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>登录 OTP<span class="path">auth · AuthScreen.kt</span></td>
+                <td>品牌标题、手机号输入、验证码输入 +「获取验证码」、内联错误、主按钮、跳过入口</td>
+                <td><div class="pill-list"><span class="pill">输入校验</span><span class="pill">发送中</span><span class="pill">登录中</span><span class="pill">错误提示</span></div></td>
+                <td>手机号 <code class="inl">^1\d{10}$</code>、验证码 6 位数字前置校验；验证码发送后展示成功提示；登录成功进入绑定步骤。</td>
+              </tr>
+              <tr>
+                <td>绑定搭档<span class="path">auth · bind · AuthScreen.kt</span></td>
+                <td>翡翠色邀请码卡片、搭档邀请码输入、深色主按钮、返回上一步、跳过</td>
+                <td><div class="pill-list"><span class="pill">空邀请码</span><span class="pill">绑定自己</span><span class="pill">绑定成功</span></div></td>
+                <td>不能绑定自己的邀请码；绑定成功后写入搭档关系并清理登录栈回到首页；系统返回键退回登录步骤。</td>
+              </tr>
+              <tr>
+                <td>首页仪表盘<span class="path">dashboard · DashboardScreen.kt</span></td>
+                <td>标题 + 连续自律 chip、预警横幅、QuotaRing、主打卡按钮、模拟搭档、快捷卡、最近动态</td>
+                <td><div class="pill-list"><span class="pill">正常</span><span class="pill">预警</span><span class="pill">超限</span><span class="pill">未绑定</span><span class="pill">空态</span></div></td>
+                <td>三态配色的环与按钮；打卡弹层扣减 1 次并置顶记录；10 分钟内可撤回；未绑定时禁用打卡并隐藏模拟入口。</td>
+              </tr>
+              <tr>
+                <td>打卡记录<span class="path">history · HistoryScreen.kt</span></td>
+                <td>筛选 chips（全部 / 我的 / 搭档）、本月累计消耗条、记录列表、空态</td>
+                <td><div class="pill-list"><span class="pill">全部</span><span class="pill">我的</span><span class="pill">搭档</span><span class="pill">空态</span></div></td>
+                <td>筛选即时生效；仅本人且未撤回、10 分钟内的记录显示「撤回」；撤回后同步恢复共享额度。</td>
+              </tr>
+              <tr>
+                <td>体重与激励<span class="path">weight · WeightScreen.kt</span></td>
+                <td>最新体重 / 阶段变化统计卡、趋势折线、近期记录、里程碑徽章、记体重弹层</td>
+                <td><div class="pill-list"><span class="pill">数据充足</span><span class="pill">&lt; 2 条图表空态</span><span class="pill">无记录</span><span class="pill">校验错误</span></div></td>
+                <td>体重 20 ~ 250 kg；日期支持 MM-DD（补全年份）与 ISO，拒绝 02-30；备注 ≤ 100 字；按 ISO 日期排序后重算趋势与徽章。</td>
+              </tr>
+              <tr>
+                <td>搭档与设置<span class="path">settings · SettingsScreen.kt</span></td>
+                <td>搭档信息卡、额度步进器、21:30 提醒开关、解绑确认对话框、切换账号按钮</td>
+                <td><div class="pill-list"><span class="pill">已绑定</span><span class="pill">未绑定</span><span class="pill">解绑确认</span><span class="pill">额度下限</span></div></td>
+                <td>总额度 1 ~ 30 且不得低于本月已用次数；提醒开关写入仓储并联动 WorkManager；解绑需二次确认。</td>
+              </tr>
+              <tr>
+                <td>全局弹层与反馈<span class="path">core/ui · core/designsystem</span></td>
+                <td>底部弹层（打卡 / 记体重）、解绑确认对话框、Toast 轻提示、遮罩</td>
+                <td><div class="pill-list"><span class="pill">遮罩关闭</span><span class="pill">Esc / 返回</span><span class="pill">一次性消息</span></div></td>
+                <td>弹层与对话框为模态，遮罩点击或 Esc 关闭；结果反馈以一次性消息（SharedFlow UiEffect）呈现。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="table-note">说明：原型为纯前端还原，数据保存在页面内存中（刷新即重置，等价于 App 默认的 Fake 内存后端）；未连接真实 Supabase。对应源码位于仓库 <code class="inl">feature/*/src/main/kotlin/com/snackpact/feature/*/</code>。</p>
+    </div>
+  </section>
+
+  <!-- DESIGN SYSTEM -->
+  <section class="section" id="design">
+    <div class="wrap">
+      <div class="sec-head-site">
+        <span class="kicker">04 · Design Tokens</span>
+        <h2>设计规范：颜色、字阶与组件</h2>
+        <p>全部取自 Android 端的 <code class="inl">SnackColors</code>（<code class="inl">core/designsystem/Theme.kt</code>）与通用组件（<code class="inl">Components.kt</code>），原型与代码共用同一套令牌。</p>
+      </div>
+
+      <div class="design-grid">
+        <div class="dcard">
+          <h3>调色板</h3>
+          <p class="sub">翡翠绿主色 + 琥珀预警 + 玫瑰危险，浅灰蓝底色承载白色大圆角卡片（8pt 栅格）。</p>
+          <div class="swatches">
+            <div class="swatch"><span class="chipc" style="background:#059669"></span><b>EmeraldPrimary</b><span>#059669</span></div>
+            <div class="swatch"><span class="chipc" style="background:#ECFDF5"></span><b>EmeraldSoft</b><span>#ECFDF5</span></div>
+            <div class="swatch"><span class="chipc" style="background:#F59E0B"></span><b>AmberWarning</b><span>#F59E0B</span></div>
+            <div class="swatch"><span class="chipc" style="background:#FFFBEB"></span><b>AmberSoft</b><span>#FFFBEB</span></div>
+            <div class="swatch"><span class="chipc" style="background:#EF4444"></span><b>RoseDanger</b><span>#EF4444</span></div>
+            <div class="swatch"><span class="chipc" style="background:#FEF2F2"></span><b>RoseSoft</b><span>#FEF2F2</span></div>
+            <div class="swatch"><span class="chipc" style="background:#F8FAFC"></span><b>SurfaceBg</b><span>#F8FAFC</span></div>
+            <div class="swatch"><span class="chipc" style="background:#FFFFFF"></span><b>CardBg</b><span>#FFFFFF</span></div>
+            <div class="swatch"><span class="chipc" style="background:#0F172A"></span><b>TextPrimary</b><span>#0F172A</span></div>
+            <div class="swatch"><span class="chipc" style="background:#64748B"></span><b>TextSecondary</b><span>#64748B</span></div>
+            <div class="swatch"><span class="chipc" style="background:#E2E8F0"></span><b>OutlineSoft</b><span>#E2E8F0</span></div>
+          </div>
+        </div>
+
+        <div class="dstack">
+          <div class="dcard">
+            <h3>字阶与圆角</h3>
+            <p class="sub">标题使用 800 字重收紧字距，辅助信息 11–12sp 弱化为次要色。</p>
+            <div class="token-list">
+              <div class="token-row"><span>品牌标题 / 登录页</span><b>28sp · ExtraBold</b></div>
+              <div class="token-row"><span>页面标题</span><b>20sp · ExtraBold</b></div>
+              <div class="token-row"><span>区块 / 卡片标题</span><b>13–14sp · Bold</b></div>
+              <div class="token-row"><span>正文 / 记录内容</span><b>13sp · SemiBold</b></div>
+              <div class="token-row"><span>辅助说明 / 时间</span><b>11sp · Regular</b></div>
+              <div class="token-row"><span>配额环数字</span><b>36sp · ExtraBold</b></div>
+              <div class="token-row"><span>圆角</span><b>卡片 24–28 · 列表 18 · 弹层 28 · 按钮 14–16 · 输入 12</b></div>
+              <div class="token-row"><span>间距</span><b>页面边距 16 · 卡片内边距 16–20 · 元素间距 8 / 10 / 12</b></div>
+            </div>
+          </div>
+
+          <div class="dcard">
+            <h3>核心组件</h3>
+            <p class="sub">QuotaRing 三态、StatusAlertBanner 与按钮配色随额度状态联动。</p>
+            <div class="ring-row">
+              <div class="ring-demo">
+                <svg viewBox="0 0 90 90" aria-hidden="true">
+                  <circle cx="45" cy="45" r="38" fill="none" stroke="#E2E8F0" stroke-width="9"/>
+                  <circle cx="45" cy="45" r="38" fill="none" stroke="#059669" stroke-width="9" stroke-linecap="round" stroke-dasharray="119.38 238.76" transform="rotate(-90 45 45)"/>
+                  <text x="45" y="48" text-anchor="middle" font-size="20" font-weight="800" fill="#0F172A">2</text>
+                  <text x="45" y="62" text-anchor="middle" font-size="8.5" fill="#64748B">/ 4 次</text>
+                </svg>
+                <b>正常 · 剩 2 次</b>
+                <span>EmeraldPrimary</span>
+              </div>
+              <div class="ring-demo">
+                <svg viewBox="0 0 90 90" aria-hidden="true">
+                  <circle cx="45" cy="45" r="38" fill="none" stroke="#E2E8F0" stroke-width="9"/>
+                  <circle cx="45" cy="45" r="38" fill="none" stroke="#F59E0B" stroke-width="9" stroke-linecap="round" stroke-dasharray="59.69 238.76" transform="rotate(-90 45 45)"/>
+                  <text x="45" y="48" text-anchor="middle" font-size="20" font-weight="800" fill="#0F172A">1</text>
+                  <text x="45" y="62" text-anchor="middle" font-size="8.5" fill="#64748B">/ 4 次</text>
+                </svg>
+                <b>预警 · 剩 1 次</b>
+                <span>AmberWarning</span>
+              </div>
+              <div class="ring-demo">
+                <svg viewBox="0 0 90 90" aria-hidden="true">
+                  <circle cx="45" cy="45" r="38" fill="none" stroke="#E2E8F0" stroke-width="9"/>
+                  <circle cx="45" cy="45" r="38" fill="none" stroke="#EF4444" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 238.76" transform="rotate(-90 45 45)"/>
+                  <text x="45" y="48" text-anchor="middle" font-size="20" font-weight="800" fill="#0F172A">0</text>
+                  <text x="45" y="62" text-anchor="middle" font-size="8.5" fill="#64748B">/ 4 次</text>
+                </svg>
+                <b>超限 · 剩 0 次</b>
+                <span>RoseDanger</span>
+              </div>
+            </div>
+            <div class="ui-samples">
+              <div class="ui-banner amber"><b>本月仅剩 1 次共享额度</b><span>已接近月度红线，请和搭档一起守住最后的机会！</span></div>
+              <div class="ui-banner rose"><b>本月共享夜宵额度已超限 1 次！</b><span>继续打卡将触发超限警示并向搭档推送提醒。</span></div>
+              <div class="ui-btns">
+                <button class="ui-btn g" type="button">正常打卡</button>
+                <button class="ui-btn a" type="button">预警打卡</button>
+                <button class="ui-btn r" type="button">超限确认</button>
+                <button class="ui-btn d" type="button">保存 / 绑定</button>
+                <button class="ui-btn o" type="button">模拟搭档打卡</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- NAVIGATION & RULES -->
+  <section class="section section-alt" id="flow">
+    <div class="wrap">
+      <div class="sec-head-site">
+        <span class="kicker">05 · Navigation &amp; Rules</span>
+        <h2>信息架构与核心规则</h2>
+        <p>登录 / 绑定属于独立导航图，完成后清理登录栈回到首页；主界面由底部导航承载四个 Tab，跨 Tab 跳转保留各自状态、避免返回栈叠加。</p>
+      </div>
+
+      <div class="flow-card">
+        <svg class="flow-svg" viewBox="0 0 1100 420" role="img" aria-label="SnackPact 导航流程图">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#94A3B8"/>
+            </marker>
+            <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#F59E0B"/>
+            </marker>
+          </defs>
+
+          <!-- auth nodes -->
+          <text x="20" y="78" class="f-note">入口：未登录 → 登录页</text>
+          <rect x="20" y="118" width="132" height="72" rx="16" class="f-node-auth"/>
+          <text x="86" y="148" text-anchor="middle" class="f-title">auth · 登录</text>
+          <text x="86" y="166" text-anchor="middle" class="f-sub">手机号 + 短信 OTP</text>
+          <text x="86" y="106" text-anchor="middle" class="f-note">隐藏底部导航栏</text>
+
+          <line x1="152" y1="154" x2="176" y2="154" class="f-line" marker-end="url(#arrow)"/>
+
+          <rect x="184" y="118" width="148" height="72" rx="16" class="f-node-auth"/>
+          <text x="258" y="148" text-anchor="middle" class="f-title">auth · 绑定搭档</text>
+          <text x="258" y="166" text-anchor="middle" class="f-sub">输入搭档邀请码</text>
+          <text x="258" y="106" text-anchor="middle" class="f-note">返回键回到登录步骤</text>
+
+          <line x1="332" y1="154" x2="392" y2="154" class="f-line" marker-end="url(#arrow)"/>
+          <text x="364" y="140" text-anchor="middle" class="f-label">完成绑定</text>
+          <text x="364" y="184" text-anchor="middle" class="f-label">/ 跳过</text>
+
+          <!-- main scaffold -->
+          <rect x="400" y="40" width="676" height="348" rx="24" class="f-frame"/>
+          <text x="424" y="72" class="f-label" style="font-size:12px">Main Scaffold · 底部导航 4 Tab</text>
+          <text x="424" y="92" class="f-note">popUpTo(startDestination) + saveState + launchSingleTop + restoreState</text>
+
+          <!-- tabs -->
+          <rect x="436" y="120" width="124" height="66" rx="16" class="f-node"/>
+          <text x="498" y="148" text-anchor="middle" class="f-title">首页</text>
+          <text x="498" y="166" text-anchor="middle" class="f-sub">配额环 / 预警</text>
+
+          <rect x="592" y="120" width="124" height="66" rx="16" class="f-node"/>
+          <text x="654" y="148" text-anchor="middle" class="f-title">记录</text>
+          <text x="654" y="166" text-anchor="middle" class="f-sub">筛选 / 撤回</text>
+
+          <rect x="748" y="120" width="124" height="66" rx="16" class="f-node"/>
+          <text x="810" y="148" text-anchor="middle" class="f-title">体重</text>
+          <text x="810" y="166" text-anchor="middle" class="f-sub">趋势 / 徽章</text>
+
+          <rect x="904" y="120" width="124" height="66" rx="16" class="f-node"/>
+          <text x="966" y="148" text-anchor="middle" class="f-title">设置</text>
+          <text x="966" y="166" text-anchor="middle" class="f-sub">额度 / 提醒</text>
+
+          <!-- arrows between tabs -->
+          <line x1="560" y1="153" x2="588" y2="153" class="f-line" marker-end="url(#arrow)"/>
+          <text x="576" y="112" text-anchor="middle" class="f-label">查看全部</text>
+
+          <path d="M 498 186 Q 654 244 810 190" class="f-line" marker-end="url(#arrow)"/>
+          <text x="654" y="238" text-anchor="middle" class="f-label">记体重 / 快捷卡 → 体重</text>
+
+          <!-- settings back to auth -->
+          <path d="M 966 186 V 312 H 86 V 198" class="f-line-dash" marker-end="url(#arrow-amber)"/>
+          <text x="612" y="302" text-anchor="middle" class="f-label" style="fill:#B45309">设置 · 去绑定 / 切换账号 → 跳转 auth（清理登录栈）</text>
+
+          <text x="424" y="360" class="f-note">绑定成功或跳过 → 清理登录栈回到首页 ·「记录 / 体重」由首页快捷入口与底部导航进入</text>
+        </svg>
+      </div>
+
+      <div class="rules-grid">
+        <div class="rule">
+          <div class="rk">Quota State Machine</div>
+          <h4>额度三态判定</h4>
+          <p><code>used ≥ total</code> 或 <code>total ≤ 0</code> → 超限（EXCEEDED）；剩余 <code>≤ 1</code> 或 <code>used / total ≥ warnThreshold(0.8)</code> → 预警（WARNING）；其余为正常（NORMAL）。对负数已用与 NaN 阈值做了健壮处理。</p>
+        </div>
+        <div class="rule">
+          <div class="rk">Undo Window</div>
+          <h4>10 分钟误触撤回</h4>
+          <p>仅本人、未撤回且在 10 分钟窗口内的记录可撤回（<code>SnackLog.isUndoable()</code>）。撤回在服务端以 <code>undo_snack_log</code> RPC 原子执行并校验时间窗口，客户端同步恢复额度。</p>
+        </div>
+        <div class="rule">
+          <div class="rk">Motion &amp; Feedback</div>
+          <h4>轻反馈与动效</h4>
+          <p>配额环 550ms 缓动过渡、弹层自底部滑入、Toast 停留 2.6s；所有一次性结果通过 SharedFlow 的 UiEffect 发送，避免因重组重复弹出。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SOURCE MAP -->
+  <section class="section" id="source">
+    <div class="wrap">
+      <div class="sec-head-site">
+        <span class="kicker">06 · Prototype ↔ Source</span>
+        <h2>原型与 Compose 源码对应关系</h2>
+        <p>原型不是另画的一套设计稿：每个画面、组件与规则都能在上一次审查整改后的源码里找到对应实现。</p>
+      </div>
+
+      <div class="map-grid">
+        <div class="map-item"><b>配色与主题令牌</b><code>core/designsystem/.../Theme.kt</code></div>
+        <div class="map-item"><b>配额环 / 预警条 / 记录行</b><code>core/designsystem/.../Components.kt</code></div>
+        <div class="map-item"><b>登录 + 绑定搭档</b><code>feature/auth/.../AuthScreen.kt</code></div>
+        <div class="map-item"><b>首页仪表盘</b><code>feature/dashboard/.../DashboardScreen.kt</code></div>
+        <div class="map-item"><b>打卡历史记录</b><code>feature/history/.../HistoryScreen.kt</code></div>
+        <div class="map-item"><b>体重与自律激励</b><code>feature/weight/.../WeightScreen.kt</code></div>
+        <div class="map-item"><b>搭档与配额设置</b><code>feature/settings/.../SettingsScreen.kt</code></div>
+        <div class="map-item"><b>额度三态规则</b><code>core/domain/.../EvaluateQuotaStatusUseCase.kt</code></div>
+        <div class="map-item"><b>连续自律 / 日期与配额校验</b><code>core/domain/.../CalculateStreakUseCase.kt</code></div>
+        <div class="map-item"><b>底部导航与返回栈编排</b><code>app/.../navigation/SnackPactNavHost.kt</code></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div>
+      <b>SnackPact（夜宵契约）· Android 原型设计</b>
+      <p>Kotlin 2.0 · Jetpack Compose Material 3 · Hilt · Supabase · 13 个 Gradle 模块。本页原型由纯静态 HTML/CSS/JS 实现，适配 GitHub Pages；与仓库中的 Android 工程共用同一套设计令牌与业务规则。</p>
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/xiaopengs/SnackPact-Android" target="_blank" rel="noopener">GitHub 仓库</a>
+      <a href="https://github.com/xiaopengs/SnackPact-Android/blob/main/docs/mobile-review/%E7%A7%BB%E5%8A%A8%E5%BA%94%E7%94%A8%E5%AE%A1%E6%9F%A5%E6%8A%A5%E5%91%8A.md" target="_blank" rel="noopener">移动应用审查报告</a>
+      <a href="https://github.com/xiaopengs/SnackPact-Android/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">架构设计</a>
+      <a href="prototype/index.html" target="_blank" rel="noopener">独立打开原型</a>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

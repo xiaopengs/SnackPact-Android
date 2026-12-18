@@ -3,8 +3,21 @@
 基于 **Kotlin + Jetpack Compose (Material 3) + Hilt + Supabase (`supabase-kt`)** 的多模块 Android 应用原型与通用可复用架构模板。
 两位搭档共享每月夜宵额度：打卡扣减额度、短时误触可撤回、三态超限预警、实时同步、体重追踪与 21:30 防破戒提醒。
 
+> **在线原型（GitHub Pages）**：https://xiaopengs.github.io/SnackPact-Android/ —— 包含可交互原型（9 个画面 + 场景切换）、页面规格、设计规范与导航架构，全部与 Compose 源码一一对应，源码位于 [`docs/`](docs/)。
+>
 > 工程结构、导航与数据层的完整审查结论与 10 轮整改记录见 [`docs/mobile-review/移动应用审查报告.md`](docs/mobile-review/移动应用审查报告.md)；
 > 分层设计与模块依赖规则见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
+
+## 原型设计页面（GitHub Pages）
+
+| 路径 | 内容 |
+| --- | --- |
+| `docs/index.html` | 原型展示主页：可交互手机原型、演示场景控制、页面总览、页面规格表、设计令牌、导航流程图、原型与源码对应关系 |
+| `docs/prototype/index.html` | 独立可交互原型（纯静态 HTML/CSS/JS，按 `SnackColors` 与 Compose 页面 1:1 还原，数据保存在页面内存中，默认模拟 Fake 内存后端） |
+| `docs/assets/site.css` / `site.js` | 展示页样式与原型状态桥接（场景切换、页面直达、实时状态回传） |
+| `docs/.nojekyll` | 关闭 Jekyll 处理，原样发布静态资源 |
+
+更新原型后推送到 `main` 分支即可自动重新发布（Pages 源：`main` 分支 `/docs` 目录）。本地预览：`cd docs && python3 -m http.server 8000`，打开 `http://localhost:8000/`。
 
 ## 工程结构
 
