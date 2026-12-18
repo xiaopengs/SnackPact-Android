@@ -29,8 +29,7 @@ class FakeSnackPactStore {
     private fun displayTime(daysAgo: Long, time: String): String =
         today.minusDays(daysAgo).format(DateTimeFormatter.ofPattern("MM-dd")) + " " + time
 
-    private fun weightDate(daysAgo: Long): String =
-        today.minusDays(daysAgo).format(DateTimeFormatter.ofPattern("MM-dd"))
+    private fun weightDate(daysAgo: Long): String = today.minusDays(daysAgo).toString()
 
     val userFlow = MutableStateFlow<UserProfile?>(
         UserProfile(
@@ -201,7 +200,8 @@ class FakeSnackLogRepository(private val store: FakeSnackPactStore) : SnackLogRe
             displayTime = "$nowDate $nowTime",
             epochDay = LocalDate.now().toEpochDay(),
             isMine = !isPartnerSimulation,
-            canUndo = !isPartnerSimulation
+            canUndo = !isPartnerSimulation,
+            createdAtMillis = System.currentTimeMillis()
         )
         store.snackLogsFlow.update { listOf(item) + it }
         store.quotaFlow.update { it.copy(usedCount = it.usedCount + 1) }
@@ -210,15 +210,16 @@ class FakeSnackLogRepository(private val store: FakeSnackPactStore) : SnackLogRe
 
     override suspend fun undoSnackLog(logId: String): AppResult<Unit> {
         var found = false
+        val now = System.currentTimeMillis()
         store.snackLogsFlow.update { list ->
             list.filterNot {
-                if (it.id == logId && it.canUndo) {
+                if (it.id == logId && it.isUndoable(now)) {
                     found = true
                     true
                 } else false
             }
         }
-        if (!found) return AppResult.Failure(AppError.NotFound("该记录不可撤回或已删除"))
+        if (!found) return AppResult.Failure(AppError.NotFound("该记录不可撤回、已删除或已超过 10 分钟撤回时限"))
         store.quotaFlow.update { it.copy(usedCount = (it.usedCount - 1).coerceAtLeast(0)) }
         return AppResult.Success(Unit)
     }

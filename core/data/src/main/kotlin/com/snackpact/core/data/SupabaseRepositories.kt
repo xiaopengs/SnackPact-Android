@@ -2,7 +2,6 @@ package com.snackpact.core.data
 
 import com.snackpact.core.common.AppError
 import com.snackpact.core.common.AppResult
-import com.snackpact.core.common.runCatchingAppResult
 import com.snackpact.core.model.SharedQuota
 import com.snackpact.core.model.SnackLog
 import com.snackpact.core.model.WeightLog
@@ -47,7 +46,9 @@ class SupabaseQuotaRepository(
             ?.toModel()
             ?: SharedQuota(pairKey = pairKey, monthKey = monthKey, totalQuota = 4, usedCount = 0)
 
-        emit(fetch())
+        emit(runCatching { fetch() }.getOrElse {
+            SharedQuota(pairKey = pairKey, monthKey = monthKey, totalQuota = 4, usedCount = 0)
+        })
         val channel = client.channel("quotas-$pairKey-$monthKey")
         try {
             val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
@@ -66,7 +67,7 @@ class SupabaseQuotaRepository(
         monthKey: String,
         totalQuota: Int,
         warnThreshold: Double
-    ): AppResult<Unit> = runCatchingAppResult {
+    ): AppResult<Unit> = runSupabase {
         client.postgrest.rpc(
             function = "set_quota_config",
             parameters = buildJsonObject {
@@ -83,7 +84,7 @@ class SupabaseQuotaRepository(
         pairKey: String,
         monthKey: String,
         enabled: Boolean
-    ): AppResult<Unit> = runCatchingAppResult {
+    ): AppResult<Unit> = runSupabase {
         client.postgrest.rpc(
             function = "set_quota_config",
             parameters = buildJsonObject {
@@ -116,7 +117,7 @@ class SupabaseSnackLogRepository(
                 .map { snackLogFromDto(it, uid) }
         }
 
-        emit(fetchAll())
+        emit(runCatching { fetchAll() }.getOrElse { emptyList() })
         val channel = client.channel("snack-logs-$pairKey-$monthKey")
         try {
             val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
@@ -139,7 +140,7 @@ class SupabaseSnackLogRepository(
         if (isPartnerSimulation) {
             return AppResult.Failure(AppError.Validation("真实后端模式不支持模拟搭档打卡"))
         }
-        return runCatchingAppResult {
+        return runSupabase {
             val uid = requireUserId(client)
             val dto = client.postgrest.rpc(
                 function = "check_in_snack",
@@ -154,7 +155,7 @@ class SupabaseSnackLogRepository(
     }
 
     override suspend fun undoSnackLog(logId: String): AppResult<Unit> {
-        val result = runCatchingAppResult {
+        val result = runSupabase {
             client.postgrest.rpc(
                 function = "undo_snack_log",
                 parameters = buildJsonObject { put("p_log_id", logId) }
@@ -177,24 +178,26 @@ class SupabaseWeightLogRepository(
 
     override fun observeWeightLogs(): Flow<List<WeightLog>> = flow {
         val uid = requireUserId(client)
-        val list = client.from("weight_logs")
-            .select {
-                filter { eq("user_id", uid) }
-                order("recorded_date", Order.ASCENDING)
-            }
-            .decodeList<WeightLogDto>()
-            .map(::weightLogFromDto)
+        val list = runCatching {
+            client.from("weight_logs")
+                .select {
+                    filter { eq("user_id", uid) }
+                    order("recorded_date", Order.ASCENDING)
+                }
+                .decodeList<WeightLogDto>()
+                .map(::weightLogFromDto)
+        }.getOrElse { emptyList() }
         emit(list)
     }
 
-    override suspend fun recordWeight(entry: WeightLog): AppResult<Unit> = runCatchingAppResult {
+    override suspend fun recordWeight(entry: WeightLog): AppResult<Unit> = runSupabase {
         val uid = requireUserId(client)
         client.from("weight_logs").insert(
             WeightLogDto(
                 id = entry.id,
                 userId = uid,
                 weightKg = entry.weightKg,
-                recordedDate = entry.dateLabel,
+                recordedDate = entry.recordedDate,
                 note = entry.note
             )
         )

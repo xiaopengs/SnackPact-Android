@@ -22,18 +22,13 @@ import javax.inject.Inject
 
 data class WeightUiState(
     val logs: List<WeightLog> = emptyList(),
-    val latestWeightKg: Double = 62.4,
-    val deltaKg: Double = -1.8,
+    val latestWeightKg: Double? = null,
+    val deltaKg: Double? = null,
     val showAddSheet: Boolean = false,
-    val weightInput: String = "62.1",
+    val weightInput: String = "",
     val dateInput: String = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-dd")),
     val noteInput: String = "",
-    val badges: List<MilestoneBadge> = listOf(
-        MilestoneBadge("b1", "7天克制达人", "已解锁", true),
-        MilestoneBadge("b2", "初见轻盈", "减重超 1 kg", true),
-        MilestoneBadge("b3", "配额守护者", "月末结余 ≥ 1次", false),
-        MilestoneBadge("b4", "双人30天契约", "进行中 14/30", false)
-    )
+    val badges: List<MilestoneBadge> = emptyList()
 )
 
 @HiltViewModel
@@ -49,10 +44,18 @@ class WeightViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            weightRepository.observeWeightLogs().collect { logs ->
-                val first = logs.firstOrNull()?.weightKg ?: 62.4
-                val latest = logs.lastOrNull()?.weightKg ?: 62.4
-                _state.update { it.copy(logs = logs, latestWeightKg = latest, deltaKg = latest - first) }
+            weightRepository.observeWeightLogs().collect { rawLogs ->
+                val logs = rawLogs.sortedBy { it.recordedDate }
+                val first = logs.firstOrNull()?.weightKg
+                val latest = logs.lastOrNull()?.weightKg
+                _state.update {
+                    it.copy(
+                        logs = logs,
+                        latestWeightKg = latest,
+                        deltaKg = if (first != null && latest != null) latest - first else null,
+                        badges = buildBadges(logs)
+                    )
+                }
             }
         }
     }
@@ -64,14 +67,31 @@ class WeightViewModel @Inject constructor(
     fun updateNoteInput(v: String) = _state.update { it.copy(noteInput = v) }
 
     fun submitWeight() = viewModelScope.launch {
-        val numeric = state.value.weightInput.toDoubleOrNull() ?: Double.NaN
+        val numeric = state.value.weightInput.trim().toDoubleOrNull() ?: Double.NaN
         when (val validated = validateWeight(numeric, state.value.dateInput, state.value.noteInput)) {
             is AppResult.Success -> {
-                weightRepository.recordWeight(validated.data)
-                _state.update { it.copy(showAddSheet = false, noteInput = "") }
-                _messages.tryEmit("已记录体重 %.1f kg".format(validated.data.weightKg))
+                when (val result = weightRepository.recordWeight(validated.data)) {
+                    is AppResult.Success -> {
+                        _state.update { it.copy(showAddSheet = false, noteInput = "", weightInput = "") }
+                        _messages.tryEmit("已记录体重 %.1f kg".format(validated.data.weightKg))
+                    }
+                    is AppResult.Failure -> _messages.tryEmit(result.error.message)
+                }
             }
             is AppResult.Failure -> _messages.tryEmit(validated.error.message)
         }
+    }
+
+    private fun buildBadges(logs: List<WeightLog>): List<MilestoneBadge> {
+        if (logs.isEmpty()) return emptyList()
+        val first = logs.first().weightKg
+        val latest = logs.last().weightKg
+        val lostKg = first - latest
+        return listOf(
+            MilestoneBadge("b1", "初次记录", "已解锁 · 共 ${logs.size} 条", logs.isNotEmpty()),
+            MilestoneBadge("b2", "初见轻盈", "减重超 1 kg", lostKg >= 1.0),
+            MilestoneBadge("b3", "稳步下降", "减重超 3 kg", lostKg >= 3.0),
+            MilestoneBadge("b4", "长期坚持", "累计记录 ≥ 10 条", logs.size >= 10)
+        )
     }
 }

@@ -1,7 +1,6 @@
 package com.snackpact.core.data
 
 import com.snackpact.core.common.AppResult
-import com.snackpact.core.common.runCatchingAppResult
 import com.snackpact.core.model.SharedQuota
 import com.snackpact.core.model.SnackLog
 import com.snackpact.core.model.UserProfile
@@ -54,7 +53,7 @@ class SupabaseAuthRepository(
         }
     }
 
-    override suspend fun sendOtp(phone: String): AppResult<Unit> = runCatchingAppResult {
+    override suspend fun sendOtp(phone: String): AppResult<Unit> = runSupabase {
         client.auth.signInWith(OTP) {
             this.phone = phone.toE164()
             createUser = true
@@ -62,7 +61,7 @@ class SupabaseAuthRepository(
     }
 
     override suspend fun loginWithPhone(phone: String, otp: String): AppResult<UserProfile> =
-        runCatchingAppResult {
+        runSupabase {
             client.auth.verifyPhoneOtp(
                 type = OtpType.Phone.SMS,
                 phone = phone.toE164(),
@@ -74,7 +73,7 @@ class SupabaseAuthRepository(
         }
 
     override suspend fun bindPartner(inviteCode: String): AppResult<UserProfile> =
-        runCatchingAppResult {
+        runSupabase {
             client.postgrest.rpc(
                 function = "bind_partner",
                 parameters = buildJsonObject { put("p_invite_code", inviteCode.trim()) }
@@ -84,7 +83,7 @@ class SupabaseAuthRepository(
             profile
         }
 
-    override suspend fun unbindPartner(): AppResult<Unit> = runCatchingAppResult {
+    override suspend fun unbindPartner(): AppResult<Unit> = runSupabase {
         client.postgrest.rpc(function = "unbind_partner")
         refreshProfile()?.let { _currentUser.value = it }
         Unit
@@ -146,9 +145,19 @@ internal fun requireUserId(client: SupabaseClient): String =
     client.auth.currentUserOrNull()?.id ?: error("登录状态已失效，请重新登录")
 
 internal fun snackLogFromDto(dto: SnackLogDto, currentUserId: String): SnackLog {
-    val epochDay = runCatching {
-        java.time.Instant.parse(dto.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
-    }.getOrDefault(java.time.LocalDate.now().toEpochDay())
+    val createdMillis = runCatching { java.time.Instant.parse(dto.createdAt).toEpochMilli() }
+        .getOrDefault(0L)
+    val epochDay = if (createdMillis > 0L) {
+        java.time.Instant.ofEpochMilli(createdMillis)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDate()
+            .toEpochDay()
+    } else {
+        java.time.LocalDate.now().toEpochDay()
+    }
+    val mine = dto.userId == currentUserId
+    val withinWindow = createdMillis > 0L &&
+        System.currentTimeMillis() - createdMillis <= com.snackpact.core.model.SnackLog.UNDO_WINDOW_MILLIS
     return SnackLog(
         id = dto.id,
         pairKey = dto.pairKey,
@@ -158,9 +167,10 @@ internal fun snackLogFromDto(dto: SnackLogDto, currentUserId: String): SnackLog 
         monthKey = dto.monthKey,
         displayTime = dto.createdAt.take(16).replace("T", " "),
         epochDay = epochDay,
-        isMine = dto.userId == currentUserId,
-        canUndo = dto.userId == currentUserId && !dto.isUndone,
-        isUndone = dto.isUndone
+        isMine = mine,
+        canUndo = mine && !dto.isUndone && withinWindow,
+        isUndone = dto.isUndone,
+        createdAtMillis = createdMillis
     )
 }
 
@@ -168,7 +178,6 @@ internal fun weightLogFromDto(dto: WeightLogDto): WeightLog = WeightLog(
     id = dto.id,
     userId = dto.userId,
     weightKg = dto.weightKg,
-    dateLabel = dto.recordedDate.takeLast(5),
+    recordedDate = dto.recordedDate.take(10),
     note = dto.note
 )
-

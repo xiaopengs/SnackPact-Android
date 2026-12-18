@@ -72,14 +72,20 @@ fun WeightRoute(
                 Surface(color = SnackColors.CardBg, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text("最新体重", fontSize = 11.sp, color = SnackColors.TextSecondary)
-                        Text("%.1f kg".format(state.latestWeightKg), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(state.latestWeightKg?.let { "%.1f kg".format(it) } ?: "暂无记录", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
                 Surface(color = SnackColors.CardBg, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text("阶段变化", fontSize = 11.sp, color = SnackColors.TextSecondary)
-                        val deltaColor = if (state.deltaKg <= 0) SnackColors.EmeraldPrimary else SnackColors.RoseDanger
-                        Text("%+.1f kg".format(state.deltaKg), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = deltaColor)
+                        val delta = state.deltaKg
+                        val deltaColor = if (delta == null || delta <= 0) SnackColors.EmeraldPrimary else SnackColors.RoseDanger
+                        Text(
+                            text = delta?.let { "%+.1f kg".format(it) } ?: "--",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = deltaColor
+                        )
                     }
                 }
             }
