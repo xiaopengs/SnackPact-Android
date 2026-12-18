@@ -70,7 +70,7 @@ fun QuotaRing(
             Text("剩余可用", fontSize = 11.sp, color = SnackColors.TextSecondary)
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    text = if (remaining < 0) "$remaining" else "$remaining",
+                    text = "${remaining.coerceAtLeast(0)}",
                     fontSize = 36.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = SnackColors.TextPrimary
@@ -146,7 +146,7 @@ fun SnackLogItemRow(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (log.isMine) "我" else "橘",
+                    text = if (log.isMine) "我" else log.authorName.filterNot { it.isWhitespace() }.take(1).ifBlank { "搭" },
                     color = badgeFg,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp

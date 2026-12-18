@@ -99,7 +99,15 @@ fun WeightRoute(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("近期体重变化趋势 (kg)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
-                    Canvas(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+                    if (state.logs.size < 2) {
+                        Text(
+                            text = "至少记录 2 条体重后展示趋势曲线",
+                            fontSize = 12.sp,
+                            color = SnackColors.TextSecondary,
+                            modifier = Modifier.padding(vertical = 24.dp)
+                        )
+                    }
+                    Canvas(modifier = Modifier.fillMaxWidth().height(if (state.logs.size >= 2) 160.dp else 0.dp)) {
                         if (state.logs.size >= 2) {
                             val minW = state.logs.minOf { it.weightKg } - 0.5
                             val maxW = state.logs.maxOf { it.weightKg } + 0.5
@@ -125,7 +133,33 @@ fun WeightRoute(
         item {
             Surface(color = SnackColors.CardBg, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("近期体重记录", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (state.logs.isEmpty()) {
+                        Text("暂无记录，点击右上角「+ 记体重」开始追踪", fontSize = 12.sp, color = SnackColors.TextSecondary)
+                    } else {
+                        state.logs.takeLast(5).reversed().forEach { log ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(log.dateLabel, fontSize = 12.sp, color = SnackColors.TextSecondary)
+                                Text(
+                                    text = "%.1f kg%s".format(log.weightKg, if (log.note.isBlank()) "" else " · ${log.note}"),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SnackColors.TextPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Surface(color = SnackColors.CardBg, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("自律里程碑徽章", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (state.badges.isEmpty()) {
+                        Text("记录体重后解锁自律徽章", fontSize = 12.sp, color = SnackColors.TextSecondary)
+                    }
                     state.badges.forEach { badge ->
                         Surface(
                             color = if (badge.unlocked) SnackColors.EmeraldSoft else SnackColors.SurfaceBg,
