@@ -1,0 +1,111 @@
+package com.snackpact.feature.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.snackpact.core.designsystem.SnackColors
+import com.snackpact.core.ui.SnackConfirmDialog
+
+@Composable
+fun SettingsRoute(
+    onOpenAuth: () -> Unit,
+    onShowMessage: (String) -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { onShowMessage(it) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(SnackColors.SurfaceBg).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("搭档与配额设置", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = SnackColors.TextPrimary)
+
+        Surface(color = SnackColors.CardBg, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("搭档：${state.partnerName}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("已双向绑定 · 实时同步中", fontSize = 11.sp, color = SnackColors.EmeraldPrimary)
+                    }
+                    TextButton(onClick = viewModel::openUnbindDialog) {
+                        Text("解绑", color = SnackColors.RoseDanger)
+                    }
+                }
+                Text("我的邀请码：${state.myInviteCode}", fontSize = 12.sp, color = SnackColors.TextSecondary)
+            }
+        }
+
+        Surface(color = SnackColors.CardBg, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("每月共享夜宵总额度", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("修改后实时同步给搭档", fontSize = 11.sp, color = SnackColors.TextSecondary)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { viewModel.adjustTotalQuota(-1) }) { Text("-") }
+                        Text("${state.totalQuota}", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        OutlinedButton(onClick = { viewModel.adjustTotalQuota(+1) }) { Text("+") }
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("夜间防破戒提醒（21:30）", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("WorkManager 每日温和推送", fontSize = 11.sp, color = SnackColors.TextSecondary)
+                    }
+                    Switch(checked = state.nightReminderEnabled, onCheckedChange = { viewModel.toggleNightReminder() })
+                }
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+        Button(
+            onClick = onOpenAuth,
+            colors = ButtonDefaults.buttonColors(containerColor = SnackColors.TextPrimary),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(46.dp)
+        ) {
+            Text("预览登录与邀请码绑定流程")
+        }
+    }
+
+    if (state.showUnbindDialog) {
+        SnackConfirmDialog(
+            title = "确认解除搭档绑定？",
+            message = "解绑后将不再共享本月夜宵配额与实时状态同步。",
+            confirmText = "确认解绑",
+            isDestructive = true,
+            onConfirm = { viewModel.confirmUnbind(onUnbound = onOpenAuth) },
+            onDismiss = viewModel::closeUnbindDialog
+        )
+    }
+}

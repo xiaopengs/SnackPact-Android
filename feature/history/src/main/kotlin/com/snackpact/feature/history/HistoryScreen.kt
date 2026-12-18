@@ -1,0 +1,77 @@
+package com.snackpact.feature.history
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.snackpact.core.designsystem.SnackColors
+import com.snackpact.core.designsystem.SnackLogItemRow
+import com.snackpact.core.model.LogFilter
+
+@Composable
+fun HistoryRoute(
+    onShowMessage: (String) -> Unit,
+    viewModel: HistoryViewModel = hiltViewModel()
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { onShowMessage(it) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(SnackColors.SurfaceBg).padding(horizontal = 16.dp)
+    ) {
+        Spacer(Modifier.height(12.dp))
+        Text("打卡历史记录", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = SnackColors.TextPrimary)
+        Text("支持本人短时误触撤回，同步恢复共享额度", fontSize = 12.sp, color = SnackColors.TextSecondary)
+        Spacer(Modifier.height(10.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = state.filter == LogFilter.ALL, onClick = { viewModel.setFilter(LogFilter.ALL) }, label = { Text("全部") })
+            FilterChip(selected = state.filter == LogFilter.ME, onClick = { viewModel.setFilter(LogFilter.ME) }, label = { Text("我的") })
+            FilterChip(selected = state.filter == LogFilter.PARTNER, onClick = { viewModel.setFilter(LogFilter.PARTNER) }, label = { Text("小橘") })
+        }
+
+        Surface(
+            color = SnackColors.CardBg,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+        ) {
+            Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("本月累计消耗", fontSize = 12.sp, color = SnackColors.TextSecondary)
+                Text("${state.usedCount} / ${state.totalQuota} 次", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SnackColors.TextPrimary)
+            }
+        }
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(state.filteredLogs, key = { it.id }) { log ->
+                SnackLogItemRow(
+                    log = log,
+                    onUndo = if (log.canUndo) ({ viewModel.undoLog(log.id) }) else null
+                )
+            }
+            item { Spacer(Modifier.height(16.dp)) }
+        }
+    }
+}
