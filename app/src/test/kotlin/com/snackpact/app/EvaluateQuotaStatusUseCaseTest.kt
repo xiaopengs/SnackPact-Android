@@ -9,29 +9,42 @@ import org.junit.Test
 class EvaluateQuotaStatusUseCaseTest {
     private val useCase = EvaluateQuotaStatusUseCase()
 
+    private fun quota(total: Int, used: Int, threshold: Double = 0.80) =
+        SharedQuota("pair", "2026-12", totalQuota = total, usedCount = used, warnThreshold = threshold)
+
     @Test
     fun `returns NORMAL when remaining is plenty`() {
-        val quota = SharedQuota("pair", "2026-12", totalQuota = 4, usedCount = 1, warnThreshold = 0.80)
-        assertThat(useCase(quota)).isEqualTo(QuotaStatus.NORMAL)
+        assertThat(useCase(quota(4, 1))).isEqualTo(QuotaStatus.NORMAL)
     }
 
     @Test
     fun `returns WARNING when only 1 quota remains`() {
-        val quota = SharedQuota("pair", "2026-12", totalQuota = 4, usedCount = 3, warnThreshold = 0.80)
-        assertThat(useCase(quota)).isEqualTo(QuotaStatus.WARNING)
+        assertThat(useCase(quota(4, 3))).isEqualTo(QuotaStatus.WARNING)
     }
 
     @Test
     fun `returns WARNING when used ratio meets threshold`() {
-        val quota = SharedQuota("pair", "2026-12", totalQuota = 10, usedCount = 8, warnThreshold = 0.80)
-        assertThat(useCase(quota)).isEqualTo(QuotaStatus.WARNING)
+        assertThat(useCase(quota(10, 8))).isEqualTo(QuotaStatus.WARNING)
     }
 
     @Test
     fun `returns EXCEEDED when used reaches or surpasses total`() {
-        val atLimit = SharedQuota("pair", "2026-12", totalQuota = 4, usedCount = 4)
-        val overLimit = SharedQuota("pair", "2026-12", totalQuota = 4, usedCount = 5)
-        assertThat(useCase(atLimit)).isEqualTo(QuotaStatus.EXCEEDED)
-        assertThat(useCase(overLimit)).isEqualTo(QuotaStatus.EXCEEDED)
+        assertThat(useCase(quota(4, 4))).isEqualTo(QuotaStatus.EXCEEDED)
+        assertThat(useCase(quota(4, 5))).isEqualTo(QuotaStatus.EXCEEDED)
+        assertThat(useCase(quota(0, 0))).isEqualTo(QuotaStatus.EXCEEDED)
+    }
+
+    @Test
+    fun `treats negative used count as zero and ignores invalid threshold`() {
+        assertThat(useCase(quota(4, -2))).isEqualTo(QuotaStatus.NORMAL)
+        assertThat(useCase(quota(10, 8, threshold = Double.NaN))).isEqualTo(QuotaStatus.NORMAL)
+        assertThat(useCase(quota(10, 9, threshold = 1.0))).isEqualTo(QuotaStatus.WARNING)
+    }
+
+    @Test
+    fun `remaining count is clamped at zero when exceeded`() {
+        val q = quota(4, 6)
+        assertThat(q.remainingCount).isEqualTo(0)
+        assertThat(q.exceededCount).isEqualTo(2)
     }
 }

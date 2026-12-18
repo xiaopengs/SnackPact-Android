@@ -65,18 +65,24 @@ class NightReminderWorker(
     }
 
     private fun showNotification(context: Context, title: String, body: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = CHANNEL_ID
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId,
-                "夜间防破戒提醒",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "每天 21:30 提醒你守住睡前最后一道防线"
-            }
-            manager.createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            channelId,
+            "夜间防破戒提醒",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "每天 21:30 提醒你守住睡前最后一道防线"
         }
+        manager.createNotificationChannel(channel)
         val contentIntent = PendingIntent.getActivity(
             context,
             0,

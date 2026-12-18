@@ -38,4 +38,18 @@ class CalculateStreakUseCaseTest {
         val today = 20_000L
         assertThat(useCase(listOf(log(today, isMine = true)), today, today - 14)).isEqualTo(0)
     }
+
+    @Test
+    fun `without any snack log returns days since tracking start instead of one extra day`() {
+        val today = 20_000L
+        assertThat(useCase(emptyList(), today, today - 14)).isEqualTo(14)
+        assertThat(useCase(emptyList(), today, today)).isEqualTo(0)
+    }
+
+    @Test
+    fun `ignores future dated logs and never returns negative`() {
+        val today = 20_000L
+        val logs = listOf(log(today + 3, isMine = true))
+        assertThat(useCase(logs, today, today - 5)).isEqualTo(5)
+    }
 }
