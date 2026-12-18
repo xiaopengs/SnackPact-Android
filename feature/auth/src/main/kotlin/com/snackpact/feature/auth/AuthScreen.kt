@@ -1,5 +1,6 @@
 package com.snackpact.feature.auth
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,11 @@ fun AuthRoute(
     viewModel: AuthViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // 绑定步骤按系统返回键回到登录步骤，而不是直接退出登录页
+    BackHandler(enabled = state.step == AuthStep.BIND_PARTNER) {
+        viewModel.onIntent(AuthIntent.BackToLogin)
+    }
 
     LaunchedEffect(Unit) {
         viewModel.effect.collect { effect ->

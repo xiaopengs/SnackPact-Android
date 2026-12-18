@@ -2,10 +2,10 @@ package com.snackpact.app.navigation
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -30,11 +32,22 @@ import com.snackpact.feature.settings.SettingsRoute
 import com.snackpact.feature.weight.WeightRoute
 import kotlinx.coroutines.launch
 
+const val AUTH_ROUTE = "auth"
+
 enum class AppRoute(val route: String, val label: String, val icon: ImageVector) {
     DASHBOARD("dashboard", "首页", Icons.Default.Home),
     HISTORY("history", "记录", Icons.Default.History),
-    WEIGHT("weight", "体重", Icons.Default.ShowChart),
+    WEIGHT("weight", "体重", Icons.AutoMirrored.Filled.ShowChart),
     SETTINGS("settings", "设置", Icons.Default.Settings)
+}
+
+/** 底部导航与仪表盘快捷入口共用的跨 Tab 跳转，避免返回栈无限叠加并保留各 Tab 滚动状态。 */
+private fun NavHostController.navigateToTab(tab: AppRoute) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 @Composable
@@ -49,7 +62,7 @@ fun SnackPactNavHost() {
         scope.launch { snackbarHostState.showSnackbar(msg) }
     }
 
-    val showBottomBar = currentRoute != "auth"
+    val showBottomBar = currentRoute != AUTH_ROUTE
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -59,13 +72,7 @@ fun SnackPactNavHost() {
                     AppRoute.entries.forEach { tab ->
                         NavigationBarItem(
                             selected = currentRoute == tab.route,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(AppRoute.DASHBOARD.route) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { navController.navigateToTab(tab) },
                             icon = { Icon(tab.icon, contentDescription = tab.label) },
                             label = { Text(tab.label) }
                         )
@@ -79,11 +86,12 @@ fun SnackPactNavHost() {
             startDestination = AppRoute.DASHBOARD.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable("auth") {
+            composable(AUTH_ROUTE) {
                 AuthRoute(
                     onFinished = {
                         navController.navigate(AppRoute.DASHBOARD.route) {
-                            popUpTo("auth") { inclusive = true }
+                            popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+                            launchSingleTop = true
                         }
                     },
                     onShowMessage = showMessage
@@ -91,8 +99,8 @@ fun SnackPactNavHost() {
             }
             composable(AppRoute.DASHBOARD.route) {
                 DashboardRoute(
-                    onGoHistory = { navController.navigate(AppRoute.HISTORY.route) },
-                    onGoWeight = { navController.navigate(AppRoute.WEIGHT.route) },
+                    onGoHistory = { navController.navigateToTab(AppRoute.HISTORY) },
+                    onGoWeight = { navController.navigateToTab(AppRoute.WEIGHT) },
                     onShowMessage = showMessage
                 )
             }
@@ -104,7 +112,9 @@ fun SnackPactNavHost() {
             }
             composable(AppRoute.SETTINGS.route) {
                 SettingsRoute(
-                    onOpenAuth = { navController.navigate("auth") },
+                    onOpenAuth = {
+                        navController.navigate(AUTH_ROUTE) { launchSingleTop = true }
+                    },
                     onShowMessage = showMessage
                 )
             }
