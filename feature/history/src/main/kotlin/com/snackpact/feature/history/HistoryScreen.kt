@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.snackpact.core.designsystem.SnackColors
 import com.snackpact.core.designsystem.SnackLogItemRow
 import com.snackpact.core.model.LogFilter
+import com.snackpact.core.ui.UiEffect
 
 @Composable
 fun HistoryRoute(
@@ -36,7 +37,9 @@ fun HistoryRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
-        viewModel.messages.collect { onShowMessage(it) }
+        viewModel.effect.collect { effect ->
+            if (effect is UiEffect.ShowMessage) onShowMessage(effect.message)
+        }
     }
 
     Column(
@@ -48,9 +51,9 @@ fun HistoryRoute(
         Spacer(Modifier.height(10.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = state.filter == LogFilter.ALL, onClick = { viewModel.setFilter(LogFilter.ALL) }, label = { Text("全部") })
-            FilterChip(selected = state.filter == LogFilter.ME, onClick = { viewModel.setFilter(LogFilter.ME) }, label = { Text("我的") })
-            FilterChip(selected = state.filter == LogFilter.PARTNER, onClick = { viewModel.setFilter(LogFilter.PARTNER) }, label = { Text(state.partnerName ?: "搭档") })
+            FilterChip(selected = state.filter == LogFilter.ALL, onClick = { viewModel.onIntent(HistoryIntent.SetFilter(LogFilter.ALL)) }, label = { Text("全部") })
+            FilterChip(selected = state.filter == LogFilter.ME, onClick = { viewModel.onIntent(HistoryIntent.SetFilter(LogFilter.ME)) }, label = { Text("我的") })
+            FilterChip(selected = state.filter == LogFilter.PARTNER, onClick = { viewModel.onIntent(HistoryIntent.SetFilter(LogFilter.PARTNER)) }, label = { Text(state.partnerName ?: "搭档") })
         }
 
         Surface(
@@ -78,7 +81,7 @@ fun HistoryRoute(
             items(state.filteredLogs, key = { it.id }) { log ->
                 SnackLogItemRow(
                     log = log,
-                    onUndo = if (log.canUndo) ({ viewModel.undoLog(log.id) }) else null
+                    onUndo = if (log.canUndo) ({ viewModel.onIntent(HistoryIntent.UndoLog(log.id)) }) else null
                 )
             }
             item { Spacer(Modifier.height(16.dp)) }

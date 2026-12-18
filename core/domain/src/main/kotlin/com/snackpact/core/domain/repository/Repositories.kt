@@ -1,4 +1,4 @@
-package com.snackpact.core.data
+package com.snackpact.core.domain.repository
 
 import com.snackpact.core.common.AppResult
 import com.snackpact.core.model.SharedQuota

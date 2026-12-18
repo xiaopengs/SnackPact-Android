@@ -2,6 +2,10 @@ package com.snackpact.core.data
 
 import com.snackpact.core.common.AppError
 import com.snackpact.core.common.AppResult
+import com.snackpact.core.domain.repository.AuthRepository
+import com.snackpact.core.domain.repository.QuotaRepository
+import com.snackpact.core.domain.repository.SnackLogRepository
+import com.snackpact.core.domain.repository.WeightLogRepository
 import com.snackpact.core.model.SharedQuota
 import com.snackpact.core.model.SnackLog
 import com.snackpact.core.model.UserProfile

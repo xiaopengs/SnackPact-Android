@@ -19,4 +19,6 @@ android {
 dependencies {
     api(project(":core:common"))
     api(project(":core:designsystem"))
+    api(libs.androidx.lifecycle.viewmodel.ktx)
+    api(libs.kotlinx.coroutines.core)
 }

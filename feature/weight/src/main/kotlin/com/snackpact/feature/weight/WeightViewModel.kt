@@ -1,20 +1,14 @@
 package com.snackpact.feature.weight
 
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.snackpact.core.common.AppResult
-import com.snackpact.core.data.WeightLogRepository
 import com.snackpact.core.domain.ValidateWeightUseCase
+import com.snackpact.core.domain.repository.WeightLogRepository
 import com.snackpact.core.model.MilestoneBadge
 import com.snackpact.core.model.WeightLog
+import com.snackpact.core.ui.MviViewModel
+import com.snackpact.core.ui.UiEffect
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -31,16 +25,20 @@ data class WeightUiState(
     val badges: List<MilestoneBadge> = emptyList()
 )
 
+sealed interface WeightIntent {
+    data object OpenAddSheet : WeightIntent
+    data object CloseAddSheet : WeightIntent
+    data class WeightChanged(val value: String) : WeightIntent
+    data class DateChanged(val value: String) : WeightIntent
+    data class NoteChanged(val value: String) : WeightIntent
+    data object SubmitWeight : WeightIntent
+}
+
 @HiltViewModel
 class WeightViewModel @Inject constructor(
     private val weightRepository: WeightLogRepository,
     private val validateWeight: ValidateWeightUseCase
-) : ViewModel() {
-    private val _state = MutableStateFlow(WeightUiState())
-    val state: StateFlow<WeightUiState> = _state.asStateFlow()
-
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+) : MviViewModel<WeightUiState, WeightIntent, UiEffect>(WeightUiState()) {
 
     init {
         viewModelScope.launch {
@@ -48,8 +46,8 @@ class WeightViewModel @Inject constructor(
                 val logs = rawLogs.sortedBy { it.recordedDate }
                 val first = logs.firstOrNull()?.weightKg
                 val latest = logs.lastOrNull()?.weightKg
-                _state.update {
-                    it.copy(
+                setState {
+                    copy(
                         logs = logs,
                         latestWeightKg = latest,
                         deltaKg = if (first != null && latest != null) latest - first else null,
@@ -60,25 +58,30 @@ class WeightViewModel @Inject constructor(
         }
     }
 
-    fun openAddSheet() = _state.update { it.copy(showAddSheet = true) }
-    fun closeAddSheet() = _state.update { it.copy(showAddSheet = false) }
-    fun updateWeightInput(v: String) = _state.update { it.copy(weightInput = v) }
-    fun updateDateInput(v: String) = _state.update { it.copy(dateInput = v) }
-    fun updateNoteInput(v: String) = _state.update { it.copy(noteInput = v) }
+    override fun onIntent(intent: WeightIntent) {
+        when (intent) {
+            WeightIntent.OpenAddSheet -> setState { copy(showAddSheet = true) }
+            WeightIntent.CloseAddSheet -> setState { copy(showAddSheet = false) }
+            is WeightIntent.WeightChanged -> setState { copy(weightInput = intent.value) }
+            is WeightIntent.DateChanged -> setState { copy(dateInput = intent.value) }
+            is WeightIntent.NoteChanged -> setState { copy(noteInput = intent.value) }
+            WeightIntent.SubmitWeight -> submitWeight()
+        }
+    }
 
-    fun submitWeight() = viewModelScope.launch {
-        val numeric = state.value.weightInput.trim().toDoubleOrNull() ?: Double.NaN
-        when (val validated = validateWeight(numeric, state.value.dateInput, state.value.noteInput)) {
+    private fun submitWeight() = viewModelScope.launch {
+        val numeric = currentState.weightInput.trim().toDoubleOrNull() ?: Double.NaN
+        when (val validated = validateWeight(numeric, currentState.dateInput, currentState.noteInput)) {
             is AppResult.Success -> {
                 when (val result = weightRepository.recordWeight(validated.data)) {
                     is AppResult.Success -> {
-                        _state.update { it.copy(showAddSheet = false, noteInput = "", weightInput = "") }
-                        _messages.tryEmit("已记录体重 %.1f kg".format(validated.data.weightKg))
+                        setState { copy(showAddSheet = false, noteInput = "", weightInput = "") }
+                        emitEffect(UiEffect.ShowMessage("已记录体重 %.1f kg".format(validated.data.weightKg)))
                     }
-                    is AppResult.Failure -> _messages.tryEmit(result.error.message)
+                    is AppResult.Failure -> emitEffect(UiEffect.ShowMessage(result.error.message))
                 }
             }
-            is AppResult.Failure -> _messages.tryEmit(validated.error.message)
+            is AppResult.Failure -> emitEffect(UiEffect.ShowMessage(validated.error.message))
         }
     }
 

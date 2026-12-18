@@ -1,12 +1,11 @@
 package com.snackpact.feature.dashboard
 
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.snackpact.core.common.AppResult
-import com.snackpact.core.data.AuthRepository
-import com.snackpact.core.data.QuotaRepository
-import com.snackpact.core.data.SnackLogRepository
-import com.snackpact.core.data.WeightLogRepository
+import com.snackpact.core.domain.repository.AuthRepository
+import com.snackpact.core.domain.repository.QuotaRepository
+import com.snackpact.core.domain.repository.SnackLogRepository
+import com.snackpact.core.domain.repository.WeightLogRepository
 import com.snackpact.core.domain.CalculateStreakUseCase
 import com.snackpact.core.domain.EvaluateQuotaStatusUseCase
 import com.snackpact.core.model.QuotaStatus
@@ -14,18 +13,12 @@ import com.snackpact.core.model.SharedQuota
 import com.snackpact.core.model.SnackLog
 import com.snackpact.core.model.UserProfile
 import com.snackpact.core.model.WeightLog
+import com.snackpact.core.ui.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -76,13 +69,7 @@ class DashboardViewModel @Inject constructor(
     weightLogRepository: WeightLogRepository,
     private val evaluateQuotaStatus: EvaluateQuotaStatusUseCase,
     private val calculateStreak: CalculateStreakUseCase
-) : ViewModel() {
-
-    private val _uiState = MutableStateFlow(DashboardUiState())
-    val state: StateFlow<DashboardUiState> = _uiState.asStateFlow()
-
-    private val _effect = MutableSharedFlow<DashboardEffect>(extraBufferCapacity = 16)
-    val effect: SharedFlow<DashboardEffect> = _effect.asSharedFlow()
+) : MviViewModel<DashboardUiState, DashboardIntent, DashboardEffect>(DashboardUiState()) {
 
     private var currentPairKey: String? = null
 
@@ -108,8 +95,8 @@ class DashboardViewModel @Inject constructor(
                 val quota = snapshot.quota
                     ?: SharedQuota("", YearMonth.now().toString(), totalQuota = 0, usedCount = 0)
                 val todayEpoch = LocalDate.now().toEpochDay()
-                _uiState.update {
-                    it.copy(
+                setState {
+                    copy(
                         quota = quota,
                         quotaStatus = if (snapshot.quota == null) QuotaStatus.NORMAL else evaluateQuotaStatus(quota),
                         myUsedCount = activeLogs.count { log -> log.isMine },
@@ -130,22 +117,22 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    fun onIntent(intent: DashboardIntent) {
+    override fun onIntent(intent: DashboardIntent) {
         when (intent) {
-            DashboardIntent.OpenCheckInSheet -> _uiState.update { it.copy(showCheckInSheet = true) }
-            DashboardIntent.DismissCheckInSheet -> _uiState.update { it.copy(showCheckInSheet = false, noteInput = "") }
-            is DashboardIntent.NoteChanged -> _uiState.update { it.copy(noteInput = intent.note) }
+            DashboardIntent.OpenCheckInSheet -> setState { copy(showCheckInSheet = true) }
+            DashboardIntent.DismissCheckInSheet -> setState { copy(showCheckInSheet = false, noteInput = "") }
+            is DashboardIntent.NoteChanged -> setState { copy(noteInput = intent.note) }
             DashboardIntent.ConfirmCheckIn -> performCheckIn(isPartner = false)
             DashboardIntent.SimulatePartnerCheckIn -> performCheckIn(isPartner = true)
             is DashboardIntent.UndoLog -> performUndo(intent.logId)
             DashboardIntent.EncouragePartner -> {
-                val partner = state.value.partnerNickname
+                val partner = currentState.partnerNickname
                 val message = if (partner == null) {
                     "绑定搭档后才能发送鼓励，请先前往设置页绑定"
                 } else {
                     "已向「$partner」发送早睡鼓励 ✨"
                 }
-                _effect.tryEmit(DashboardEffect.ShowMessage(message))
+                emitEffect(DashboardEffect.ShowMessage(message))
             }
         }
     }
@@ -153,29 +140,29 @@ class DashboardViewModel @Inject constructor(
     private fun performCheckIn(isPartner: Boolean) = viewModelScope.launch {
         val pairKey = currentPairKey
         if (pairKey == null) {
-            _effect.tryEmit(DashboardEffect.ShowMessage("请先在设置页绑定搭档，再开始共享打卡"))
+            emitEffect(DashboardEffect.ShowMessage("请先在设置页绑定搭档，再开始共享打卡"))
             return@launch
         }
         val monthKey = YearMonth.now().toString()
-        val partnerName = state.value.partnerNickname ?: "搭档"
-        val note = if (isPartner) "芝士火鸡面（模拟搭档同步）" else state.value.noteInput
+        val partnerName = currentState.partnerNickname ?: "搭档"
+        val note = if (isPartner) "芝士火鸡面（模拟搭档同步）" else currentState.noteInput
         when (val result = snackLogRepository.checkInSnack(pairKey, monthKey, note = note, isPartnerSimulation = isPartner)) {
             is AppResult.Success -> {
-                _uiState.update { it.copy(showCheckInSheet = false, noteInput = "") }
+                setState { copy(showCheckInSheet = false, noteInput = "") }
                 if (isPartner) {
-                    _effect.tryEmit(DashboardEffect.ShowMessage("实时同步：$partnerName 刚刚打卡了夜宵（额度 -1）"))
+                    emitEffect(DashboardEffect.ShowMessage("实时同步：$partnerName 刚刚打卡了夜宵（额度 -1）"))
                 } else {
-                    _effect.tryEmit(DashboardEffect.ShowMessage("打卡成功，已同步至搭档（可短时撤回）"))
+                    emitEffect(DashboardEffect.ShowMessage("打卡成功，已同步至搭档（可短时撤回）"))
                 }
             }
-            is AppResult.Failure -> _effect.tryEmit(DashboardEffect.ShowMessage(result.error.message))
+            is AppResult.Failure -> emitEffect(DashboardEffect.ShowMessage(result.error.message))
         }
     }
 
     private fun performUndo(logId: String) = viewModelScope.launch {
         when (val result = snackLogRepository.undoSnackLog(logId)) {
-            is AppResult.Success -> _effect.tryEmit(DashboardEffect.ShowMessage("已撤回打卡，共享额度恢复 +1"))
-            is AppResult.Failure -> _effect.tryEmit(DashboardEffect.ShowMessage(result.error.message))
+            is AppResult.Success -> emitEffect(DashboardEffect.ShowMessage("已撤回打卡，共享额度恢复 +1"))
+            is AppResult.Failure -> emitEffect(DashboardEffect.ShowMessage(result.error.message))
         }
     }
 }

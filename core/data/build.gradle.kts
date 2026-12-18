@@ -17,6 +17,7 @@ android {
 dependencies {
     api(project(":core:common"))
     api(project(":core:model"))
-    api(project(":core:network"))
+    api(project(":core:domain"))
+    implementation(project(":core:network"))
     api(libs.kotlinx.coroutines.core)
 }

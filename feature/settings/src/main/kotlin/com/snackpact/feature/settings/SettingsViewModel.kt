@@ -1,22 +1,16 @@
 package com.snackpact.feature.settings
 
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.snackpact.core.common.AppResult
-import com.snackpact.core.data.AuthRepository
-import com.snackpact.core.data.QuotaRepository
 import com.snackpact.core.domain.ValidateQuotaConfigUseCase
+import com.snackpact.core.domain.repository.AuthRepository
+import com.snackpact.core.domain.repository.QuotaRepository
+import com.snackpact.core.ui.MviViewModel
+import com.snackpact.core.ui.UiEffect
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 import javax.inject.Inject
@@ -31,18 +25,21 @@ data class SettingsUiState(
     val showUnbindDialog: Boolean = false
 )
 
+sealed interface SettingsIntent {
+    data class AdjustTotalQuota(val delta: Int) : SettingsIntent
+    data object ToggleNightReminder : SettingsIntent
+    data object OpenUnbindDialog : SettingsIntent
+    data object CloseUnbindDialog : SettingsIntent
+    data object ConfirmUnbind : SettingsIntent
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val quotaRepository: QuotaRepository,
     private val validateQuotaConfig: ValidateQuotaConfigUseCase
-) : ViewModel() {
-    private val _state = MutableStateFlow(SettingsUiState())
-    val state: StateFlow<SettingsUiState> = _state.asStateFlow()
-
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+) : MviViewModel<SettingsUiState, SettingsIntent, UiEffect>(SettingsUiState()) {
 
     private var currentPairKey: String? = null
 
@@ -50,8 +47,8 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             authRepository.currentUser.collect { user ->
                 currentPairKey = user?.pairKey
-                _state.update {
-                    it.copy(
+                setState {
+                    copy(
                         partnerName = user?.partnerNickname,
                         myInviteCode = user?.inviteCode.orEmpty(),
                         isBound = user?.pairKey != null
@@ -69,8 +66,8 @@ class SettingsViewModel @Inject constructor(
                 }
             }.collect { quota ->
                 if (quota != null) {
-                    _state.update {
-                        it.copy(
+                    setState {
+                        copy(
                             totalQuota = quota.totalQuota,
                             warnThreshold = quota.warnThreshold,
                             nightReminderEnabled = quota.nightReminderEnabled
@@ -81,14 +78,24 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun adjustTotalQuota(delta: Int) = viewModelScope.launch {
+    override fun onIntent(intent: SettingsIntent) {
+        when (intent) {
+            is SettingsIntent.AdjustTotalQuota -> adjustTotalQuota(intent.delta)
+            SettingsIntent.ToggleNightReminder -> toggleNightReminder()
+            SettingsIntent.OpenUnbindDialog -> setState { copy(showUnbindDialog = true) }
+            SettingsIntent.CloseUnbindDialog -> setState { copy(showUnbindDialog = false) }
+            SettingsIntent.ConfirmUnbind -> confirmUnbind()
+        }
+    }
+
+    private fun adjustTotalQuota(delta: Int) = viewModelScope.launch {
         val pairKey = currentPairKey
         if (pairKey == null) {
-            _messages.tryEmit("请先绑定搭档，再调整共享额度")
+            emitEffect(UiEffect.ShowMessage("请先绑定搭档，再调整共享额度"))
             return@launch
         }
-        val next = state.value.totalQuota + delta
-        when (val validated = validateQuotaConfig(next, state.value.warnThreshold)) {
+        val next = currentState.totalQuota + delta
+        when (val validated = validateQuotaConfig(next, currentState.warnThreshold)) {
             is AppResult.Success -> {
                 when (val result = quotaRepository.updateQuotaConfig(
                     pairKey = pairKey,
@@ -96,40 +103,37 @@ class SettingsViewModel @Inject constructor(
                     totalQuota = validated.data.first,
                     warnThreshold = validated.data.second
                 )) {
-                    is AppResult.Success -> _messages.tryEmit("月度共享额度已更新为 ${validated.data.first} 次")
-                    is AppResult.Failure -> _messages.tryEmit(result.error.message)
+                    is AppResult.Success -> emitEffect(UiEffect.ShowMessage("月度共享额度已更新为 ${validated.data.first} 次"))
+                    is AppResult.Failure -> emitEffect(UiEffect.ShowMessage(result.error.message))
                 }
             }
-            is AppResult.Failure -> _messages.tryEmit(validated.error.message)
+            is AppResult.Failure -> emitEffect(UiEffect.ShowMessage(validated.error.message))
         }
     }
 
-    fun toggleNightReminder() = viewModelScope.launch {
+    private fun toggleNightReminder() = viewModelScope.launch {
         val pairKey = currentPairKey
         if (pairKey == null) {
-            _messages.tryEmit("请先绑定搭档，再设置夜间提醒")
+            emitEffect(UiEffect.ShowMessage("请先绑定搭档，再设置夜间提醒"))
             return@launch
         }
-        val next = !state.value.nightReminderEnabled
+        val next = !currentState.nightReminderEnabled
         when (val result = quotaRepository.setNightReminder(pairKey, YearMonth.now().toString(), next)) {
-            is AppResult.Success -> _messages.tryEmit(if (next) "已开启每日 21:30 防破戒提醒" else "已关闭夜间防破戒提醒")
-            is AppResult.Failure -> _messages.tryEmit(result.error.message)
+            is AppResult.Success -> emitEffect(UiEffect.ShowMessage(if (next) "已开启每日 21:30 防破戒提醒" else "已关闭夜间防破戒提醒"))
+            is AppResult.Failure -> emitEffect(UiEffect.ShowMessage(result.error.message))
         }
     }
 
-    fun openUnbindDialog() = _state.update { it.copy(showUnbindDialog = true) }
-    fun closeUnbindDialog() = _state.update { it.copy(showUnbindDialog = false) }
-
-    fun confirmUnbind() = viewModelScope.launch {
-        val partner = state.value.partnerName ?: "搭档"
+    private fun confirmUnbind() = viewModelScope.launch {
+        val partner = currentState.partnerName ?: "搭档"
         when (val result = authRepository.unbindPartner()) {
             is AppResult.Success -> {
-                _state.update { it.copy(showUnbindDialog = false) }
-                _messages.tryEmit("已解除与「$partner」的绑定")
+                setState { copy(showUnbindDialog = false) }
+                emitEffect(UiEffect.ShowMessage("已解除与「$partner」的绑定"))
             }
             is AppResult.Failure -> {
-                _state.update { it.copy(showUnbindDialog = false) }
-                _messages.tryEmit(result.error.message)
+                setState { copy(showUnbindDialog = false) }
+                emitEffect(UiEffect.ShowMessage(result.error.message))
             }
         }
     }

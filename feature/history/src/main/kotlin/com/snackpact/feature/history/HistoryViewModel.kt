@@ -1,26 +1,20 @@
 package com.snackpact.feature.history
 
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.snackpact.core.common.AppResult
-import com.snackpact.core.data.AuthRepository
-import com.snackpact.core.data.QuotaRepository
-import com.snackpact.core.data.SnackLogRepository
+import com.snackpact.core.domain.repository.AuthRepository
+import com.snackpact.core.domain.repository.QuotaRepository
+import com.snackpact.core.domain.repository.SnackLogRepository
 import com.snackpact.core.model.LogFilter
 import com.snackpact.core.model.SnackLog
 import com.snackpact.core.model.UserProfile
+import com.snackpact.core.ui.MviViewModel
+import com.snackpact.core.ui.UiEffect
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 import javax.inject.Inject
@@ -35,6 +29,11 @@ data class HistoryUiState(
     val isBound: Boolean = false
 )
 
+sealed interface HistoryIntent {
+    data class SetFilter(val filter: LogFilter) : HistoryIntent
+    data class UndoLog(val logId: String) : HistoryIntent
+}
+
 private data class HistorySnapshot(
     val user: UserProfile?,
     val totalQuota: Int?,
@@ -47,12 +46,7 @@ class HistoryViewModel @Inject constructor(
     authRepository: AuthRepository,
     quotaRepository: QuotaRepository,
     private val snackLogRepository: SnackLogRepository
-) : ViewModel() {
-    private val _state = MutableStateFlow(HistoryUiState())
-    val state: StateFlow<HistoryUiState> = _state.asStateFlow()
-
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+) : MviViewModel<HistoryUiState, HistoryIntent, UiEffect>(HistoryUiState()) {
 
     init {
         viewModelScope.launch {
@@ -71,10 +65,10 @@ class HistoryViewModel @Inject constructor(
                 }
             }.collect { snapshot ->
                 val logs = snapshot.logs.filterNot { it.isUndone }
-                _state.update { current ->
-                    current.copy(
+                setState {
+                    copy(
                         allLogs = logs,
-                        filteredLogs = applyFilter(logs, current.filter),
+                        filteredLogs = applyFilter(logs, filter),
                         totalQuota = snapshot.totalQuota ?: 0,
                         usedCount = logs.size,
                         partnerName = snapshot.user?.partnerNickname,
@@ -85,14 +79,19 @@ class HistoryViewModel @Inject constructor(
         }
     }
 
-    fun setFilter(filter: LogFilter) {
-        _state.update { it.copy(filter = filter, filteredLogs = applyFilter(it.allLogs, filter)) }
+    override fun onIntent(intent: HistoryIntent) {
+        when (intent) {
+            is HistoryIntent.SetFilter -> setState {
+                copy(filter = intent.filter, filteredLogs = applyFilter(allLogs, intent.filter))
+            }
+            is HistoryIntent.UndoLog -> undoLog(intent.logId)
+        }
     }
 
-    fun undoLog(logId: String) = viewModelScope.launch {
+    private fun undoLog(logId: String) = viewModelScope.launch {
         when (val res = snackLogRepository.undoSnackLog(logId)) {
-            is AppResult.Success -> _messages.tryEmit("已撤回打卡记录，共享额度恢复 +1")
-            is AppResult.Failure -> _messages.tryEmit(res.error.message)
+            is AppResult.Success -> emitEffect(UiEffect.ShowMessage("已撤回打卡记录，共享额度恢复 +1"))
+            is AppResult.Failure -> emitEffect(UiEffect.ShowMessage(res.error.message))
         }
     }
 

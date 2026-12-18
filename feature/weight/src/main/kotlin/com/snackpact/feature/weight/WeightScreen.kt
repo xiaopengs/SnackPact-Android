@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.snackpact.core.designsystem.SnackColors
+import com.snackpact.core.ui.UiEffect
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,7 +44,9 @@ fun WeightRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
-        viewModel.messages.collect { onShowMessage(it) }
+        viewModel.effect.collect { effect ->
+            if (effect is UiEffect.ShowMessage) onShowMessage(effect.message)
+        }
     }
 
     LazyColumn(
@@ -58,7 +61,7 @@ fun WeightRoute(
                     Text("夜宵减少与体重趋势对比追踪", fontSize = 12.sp, color = SnackColors.TextSecondary)
                 }
                 Button(
-                    onClick = viewModel::openAddSheet,
+                    onClick = { viewModel.onIntent(WeightIntent.OpenAddSheet) },
                     colors = ButtonDefaults.buttonColors(containerColor = SnackColors.EmeraldPrimary),
                     shape = RoundedCornerShape(14.dp)
                 ) {
@@ -143,7 +146,7 @@ fun WeightRoute(
     }
 
     if (state.showAddSheet) {
-        ModalBottomSheet(onDismissRequest = viewModel::closeAddSheet) {
+        ModalBottomSheet(onDismissRequest = { viewModel.onIntent(WeightIntent.CloseAddSheet) }) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -151,27 +154,27 @@ fun WeightRoute(
                 Text("记录今日体重", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 OutlinedTextField(
                     value = state.weightInput,
-                    onValueChange = viewModel::updateWeightInput,
+                    onValueChange = { viewModel.onIntent(WeightIntent.WeightChanged(it)) },
                     label = { Text("体重 (kg)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = state.dateInput,
-                    onValueChange = viewModel::updateDateInput,
+                    onValueChange = { viewModel.onIntent(WeightIntent.DateChanged(it)) },
                     label = { Text("日期 (MM-DD)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = state.noteInput,
-                    onValueChange = viewModel::updateNoteInput,
+                    onValueChange = { viewModel.onIntent(WeightIntent.NoteChanged(it)) },
                     label = { Text("备注（可选）") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Button(
-                    onClick = viewModel::submitWeight,
+                    onClick = { viewModel.onIntent(WeightIntent.SubmitWeight) },
                     colors = ButtonDefaults.buttonColors(containerColor = SnackColors.TextPrimary),
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(16.dp)

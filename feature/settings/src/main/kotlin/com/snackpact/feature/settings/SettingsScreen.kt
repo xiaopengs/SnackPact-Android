@@ -31,6 +31,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.snackpact.core.designsystem.SnackColors
 import com.snackpact.core.ui.SnackConfirmDialog
+import com.snackpact.core.ui.UiEffect
 
 @Composable
 fun SettingsRoute(
@@ -41,7 +42,9 @@ fun SettingsRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
-        viewModel.messages.collect { onShowMessage(it) }
+        viewModel.effect.collect { effect ->
+            if (effect is UiEffect.ShowMessage) onShowMessage(effect.message)
+        }
     }
 
     Column(
@@ -67,7 +70,7 @@ fun SettingsRoute(
                         }
                     }
                     if (state.isBound) {
-                        TextButton(onClick = viewModel::openUnbindDialog) {
+                        TextButton(onClick = { viewModel.onIntent(SettingsIntent.OpenUnbindDialog) }) {
                             Text("解绑", color = SnackColors.RoseDanger)
                         }
                     }
@@ -84,9 +87,9 @@ fun SettingsRoute(
                         Text("修改后实时同步给搭档", fontSize = 11.sp, color = SnackColors.TextSecondary)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { viewModel.adjustTotalQuota(-1) }) { Text("-") }
+                        OutlinedButton(onClick = { viewModel.onIntent(SettingsIntent.AdjustTotalQuota(-1)) }) { Text("-") }
                         Text("${state.totalQuota}", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                        OutlinedButton(onClick = { viewModel.adjustTotalQuota(+1) }) { Text("+") }
+                        OutlinedButton(onClick = { viewModel.onIntent(SettingsIntent.AdjustTotalQuota(+1)) }) { Text("+") }
                     }
                 }
 
@@ -95,7 +98,7 @@ fun SettingsRoute(
                         Text("夜间防破戒提醒（21:30）", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Text("WorkManager 每日温和推送", fontSize = 11.sp, color = SnackColors.TextSecondary)
                     }
-                    Switch(checked = state.nightReminderEnabled, onCheckedChange = { viewModel.toggleNightReminder() })
+                    Switch(checked = state.nightReminderEnabled, onCheckedChange = { viewModel.onIntent(SettingsIntent.ToggleNightReminder) })
                 }
             }
         }
@@ -117,8 +120,8 @@ fun SettingsRoute(
             message = "解绑后将不再与「${state.partnerName ?: "搭档"}」共享本月夜宵配额与实时状态同步。",
             confirmText = "确认解绑",
             isDestructive = true,
-            onConfirm = viewModel::confirmUnbind,
-            onDismiss = viewModel::closeUnbindDialog
+            onConfirm = { viewModel.onIntent(SettingsIntent.ConfirmUnbind) },
+            onDismiss = { viewModel.onIntent(SettingsIntent.CloseUnbindDialog) }
         )
     }
 }
