@@ -2,6 +2,7 @@ package com.snackpact.feature.settings
 
 import androidx.lifecycle.viewModelScope
 import com.snackpact.core.common.AppResult
+import com.snackpact.core.domain.ReminderScheduler
 import com.snackpact.core.domain.ValidateQuotaConfigUseCase
 import com.snackpact.core.domain.repository.AuthRepository
 import com.snackpact.core.domain.repository.QuotaRepository
@@ -39,7 +40,8 @@ sealed interface SettingsIntent {
 class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val quotaRepository: QuotaRepository,
-    private val validateQuotaConfig: ValidateQuotaConfigUseCase
+    private val validateQuotaConfig: ValidateQuotaConfigUseCase,
+    private val reminderScheduler: ReminderScheduler
 ) : MviViewModel<SettingsUiState, SettingsIntent, UiEffect>(SettingsUiState()) {
 
     private var currentPairKey: String? = null
@@ -125,7 +127,10 @@ class SettingsViewModel @Inject constructor(
         }
         val next = !currentState.nightReminderEnabled
         when (val result = quotaRepository.setNightReminder(pairKey, YearMonth.now().toString(), next)) {
-            is AppResult.Success -> emitEffect(UiEffect.ShowMessage(if (next) "已开启每日 21:30 防破戒提醒" else "已关闭夜间防破戒提醒"))
+            is AppResult.Success -> {
+                reminderScheduler.sync(next)
+                emitEffect(UiEffect.ShowMessage(if (next) "已开启每日 21:30 防破戒提醒" else "已关闭夜间防破戒提醒"))
+            }
             is AppResult.Failure -> emitEffect(UiEffect.ShowMessage(result.error.message))
         }
     }

@@ -1,5 +1,9 @@
 package com.snackpact.feature.settings
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +28,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +46,16 @@ fun SettingsRoute(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.onIntent(SettingsIntent.ToggleNightReminder)
+        } else {
+            onShowMessage("未授予通知权限，无法开启夜间防破戒提醒")
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.effect.collect { effect ->
@@ -98,7 +114,22 @@ fun SettingsRoute(
                         Text("夜间防破戒提醒（21:30）", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Text("WorkManager 每日温和推送", fontSize = 11.sp, color = SnackColors.TextSecondary)
                     }
-                    Switch(checked = state.nightReminderEnabled, onCheckedChange = { viewModel.onIntent(SettingsIntent.ToggleNightReminder) })
+                    Switch(
+                        checked = state.nightReminderEnabled,
+                        onCheckedChange = {
+                            val needsPermission = !state.nightReminderEnabled &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (needsPermission) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                viewModel.onIntent(SettingsIntent.ToggleNightReminder)
+                            }
+                        }
+                    )
                 }
             }
         }

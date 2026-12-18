@@ -1,6 +1,8 @@
 package com.snackpact.app.di
 
+import android.content.Context
 import com.snackpact.app.BuildConfig
+import com.snackpact.app.worker.WorkManagerReminderScheduler
 import com.snackpact.core.common.DefaultDispatcherProvider
 import com.snackpact.core.common.DispatcherProvider
 import com.snackpact.core.domain.repository.AuthRepository
@@ -19,12 +21,14 @@ import com.snackpact.core.domain.repository.WeightLogRepository
 import com.snackpact.core.domain.CalculateStreakUseCase
 import com.snackpact.core.domain.EvaluateQuotaStatusUseCase
 import com.snackpact.core.domain.ValidateQuotaConfigUseCase
+import com.snackpact.core.domain.ReminderScheduler
 import com.snackpact.core.domain.ValidateWeightUseCase
 import com.snackpact.core.network.SupabaseClientFactory
 import com.snackpact.core.network.SupabaseConfig
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.jan.supabase.SupabaseClient
 import javax.inject.Singleton
@@ -89,6 +93,10 @@ object AppModule {
         store: FakeSnackPactStore,
         holder: SupabaseClientHolder
     ): WeightLogRepository = holder.client?.let(::SupabaseWeightLogRepository) ?: FakeWeightLogRepository(store)
+
+    @Provides @Singleton
+    fun provideReminderScheduler(@ApplicationContext context: Context): ReminderScheduler =
+        WorkManagerReminderScheduler(context)
 
     @Provides fun provideEvaluateQuotaStatusUseCase(): EvaluateQuotaStatusUseCase = EvaluateQuotaStatusUseCase()
     @Provides fun provideCalculateStreakUseCase(): CalculateStreakUseCase = CalculateStreakUseCase()
