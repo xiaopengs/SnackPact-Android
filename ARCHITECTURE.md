@@ -1,12 +1,12 @@
 # SnackPact（夜宵契约）通用可复用 Android 应用架构设计方案
 
-> 本方案遵循 **Google 官方 Android App Architecture 指南**（UI / Domain / Data 三层），结合 **单向数据流（UDF / MVI）** 与 **多模块组件化**。经 10 轮审查整改后，文档描述与代码实现保持一致。
+> 本方案遵循 **Google 官方 Android App Architecture 指南**（UI / Domain / Data 三层），结合 **单向数据流（UDF / MVI）** 与 **多模块组件化**。经 10 轮审查整改后，文档描述与代码实现保持一致；后续迭代新增账号体系、双人体重同步、趋势生成与拍照 OCR（详见 `docs/requirements/需求与方案.md`）。
 
 ## 1. 设计目标与原则
 
 1. **关注点分离**：UI 只负责状态渲染与事件分发；Domain 封装纯 Kotlin 业务规则与仓储契约；Data 提供 Fake / Supabase 两套实现。
 2. **依赖倒置**：`feature:*` 仅依赖 `core:domain`（仓储接口与用例）、`core:model`、`core:common`、`core:ui`、`core:designsystem`，不感知 `core:data` 与 Supabase SDK；`app` 通过 Hilt 完成实现装配。
-3. **可测试性**：所有 ViewModel、用例、校验规则均可脱离模拟器在 JVM 上单元测试（当前 24 个单元测试）。
+3. **可测试性**：所有 ViewModel、用例、校验规则均可脱离模拟器在 JVM 上单元测试（当前 41 个单元测试）。
 4. **原型优先，平滑切换后端**：默认 Fake 内存后端；填写 `SUPABASE_URL` / `SUPABASE_ANON_KEY` 并设置 `USE_FAKE_BACKEND=false` 后切换真实云端，客户端零代码改动。
 5. **平台与资源约束**：单例 `SupabaseClient`（共享 Ktor 引擎 / Auth 会话 / Realtime 连接）；Release 开启 R8 混淆与资源裁剪。
 
@@ -77,12 +77,18 @@
 
 | 接口 | 关键方法 |
 | --- | --- |
-| `AuthRepository` | `currentUser: Flow<UserProfile?>`、`sendOtp`、`loginWithPhone`、`bindPartner`、`unbindPartner`、`logout` |
+| `AuthRepository` | `currentUser: Flow<UserProfile?>`、`sendOtp`、`loginWithPhone`、`bindPartner`、`unbindPartner`、`updateNickname`、`deleteAccount`、`logout` |
 | `QuotaRepository` | `observeQuota(pairKey, monthKey)`、`updateQuotaConfig(...)`、`setNightReminder(...)` |
 | `SnackLogRepository` | `observeSnackLogs(pairKey, monthKey)`、`checkInSnack(...)`、`undoSnackLog(logId)` |
-| `WeightLogRepository` | `observeWeightLogs()`、`recordWeight(entry)` |
+| `WeightLogRepository` | `observeWeightLogs()`（本人 + 搭档，Realtime 同步）、`recordWeight(entry)`（可记给本人或搭档） |
 
 `pairKey` 与 `monthKey` 由 ViewModel 基于当前用户档案与 `YearMonth.now()` 动态传入，不再硬编码。
+
+### 5.1.1 新增领域用例与 OCR 模块
+
+- `BuildWeightTrendUseCase`：按 owner + 时间窗口（7 天 / 30 天 / 全部）生成 `WeightSeries`（同日去重、变化量、方向、极值），供体重页双人趋势图使用。
+- `ParseWeightFromOcrUseCase`：OCR 文本 → 体重解析（全角/形近字母归一化、kg/公斤/斤、候选打分、20~250 校验）。
+- `core:ocr`：`WeightOcrEngine` 接口 + `TesseractWeightOcrEngine`（Tesseract4Android 4.9.0，Apache-2.0；仅打包 `tessdata_fast/eng.traineddata`；EXIF 纠正、下采样、灰度对比度增强、数字白名单、Mutex 串行识别）；`feature:weight` 依赖 `core:ocr` 接口，由 `app` 的 Hilt 注入实现。Release 仅保留 `arm64-v8a` 原生库控制体积。
 
 ### 5.2 Supabase 后端与实时同步
 
@@ -94,6 +100,8 @@
   - 所有写操作经 `security definer` RPC：`ensure_user_profile`、`bind_partner`、`unbind_partner`、`set_quota_config`、`check_in_snack`、`undo_snack_log`（已 `revoke from public` 并仅 `grant to authenticated`）。
   - `check_in_snack` 校验调用者 `pair_key` 归属，服务端取昵称，客户端无法伪造作者或写入他人配额。
   - `undo_snack_log` 仅允许本人、10 分钟内（与客户端 `SnackLog.isUndoable()` 一致）且未撤回的记录，并原子恢复额度。
+  - `weight_logs` 的 RLS 允许本人与已绑定搭档读取/新增，修改删除仅限本人；`source` 记录手动或拍照 OCR 来源；表已加入 Realtime publication。
+  - `delete_my_account` 注销账号：解除搭档绑定、清理共享配额并删除 `auth.users`（级联删除档案、打卡与体重记录）。
   - `users` 表的 `partner_id / pair_key / invite_code` 受触发器保护，普通登录角色不能直接改写，避免越权读取他人配额。
   - Realtime 订阅在 Flow 取消时 `unsubscribe + removeChannel`，避免 channel 泄漏；列表查询显式排序（打卡按 `created_at desc`，体重按 `recorded_date asc`）。
 - **字段类型**：体重日期统一 ISO `yyyy-MM-dd`（UI 输入 `MM-DD` 由 `ValidateWeightUseCase` 严格校验并补全年份，拒绝 `02-30` 等非法日期）；打卡 `created_at` 解析为本地 epochDay 与毫秒时间戳，保证连续自律天数与撤回窗口在真实后端下正确工作。

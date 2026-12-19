@@ -26,6 +26,7 @@
       <a class="nav-link" href="#specs">页面规格</a>
       <a class="nav-link" href="#design">设计规范</a>
       <a class="nav-link" href="#flow">导航架构</a>
+      <a class="nav-link" href="requirements.html">需求方案</a>
       <a class="gh" href="https://github.com/xiaopengs/SnackPact-Android" target="_blank" rel="noopener">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
         GitHub
@@ -56,9 +57,9 @@
       <div class="hero-stats">
         <div class="hstat"><b>6</b><span>核心页面与弹层</span></div>
         <div class="hstat"><b>3</b><span>三态额度预警</span></div>
-        <div class="hstat"><b>13</b><span>Gradle 模块</span></div>
-        <div class="hstat"><b>24</b><span>JVM 单元测试</span></div>
-        <div class="hstat"><b>2.4 MB</b><span>Release 包（R8 裁剪）</span></div>
+        <div class="hstat"><b>14</b><span>Gradle 模块（含 core:ocr）</span></div>
+        <div class="hstat"><b>41</b><span>JVM 单元测试</span></div>
+        <div class="hstat"><b>12 MB</b><span>Release 包（含离线 OCR）</span></div>
       </div>
     </div>
   </section>
@@ -286,16 +287,16 @@
             </thead>
             <tbody>
               <tr>
-                <td>登录 OTP<span class="path">auth · AuthScreen.kt</span></td>
-                <td>品牌标题、手机号输入、验证码输入 +「获取验证码」、内联错误、主按钮、跳过入口</td>
+                <td>登录 / 注册<span class="path">auth · AuthScreen.kt</span></td>
+                <td>品牌标题、三步进度条、手机号输入、验证码输入 +「获取验证码」、内联错误、主按钮、跳过入口</td>
                 <td><div class="pill-list"><span class="pill">输入校验</span><span class="pill">发送中</span><span class="pill">登录中</span><span class="pill">错误提示</span></div></td>
-                <td>手机号 <code class="inl">^1\d{10}$</code>、验证码 6 位数字前置校验；验证码发送后展示成功提示；登录成功进入绑定步骤。</td>
+                <td>手机号 <code class="inl">^1\d{10}$</code>、验证码 6 位数字前置校验；登录 / 首次注册成功后进入「设置昵称」步骤（2~16 位中文/字母/数字/下划线）。</td>
               </tr>
               <tr>
-                <td>绑定搭档<span class="path">auth · bind · AuthScreen.kt</span></td>
-                <td>翡翠色邀请码卡片、搭档邀请码输入、深色主按钮、返回上一步、跳过</td>
-                <td><div class="pill-list"><span class="pill">空邀请码</span><span class="pill">绑定自己</span><span class="pill">绑定成功</span></div></td>
-                <td>不能绑定自己的邀请码；绑定成功后写入搭档关系并清理登录栈回到首页；系统返回键退回登录步骤。</td>
+                <td>设置昵称 / 绑定搭档<span class="path">auth · profile &amp; bind · AuthScreen.kt</span></td>
+                <td>昵称输入卡、翡翠色邀请码卡片、搭档邀请码输入、深色主按钮、「稍后再说」跳过、返回上一步</td>
+                <td><div class="pill-list"><span class="pill">昵称校验</span><span class="pill">空邀请码</span><span class="pill">绑定自己</span><span class="pill">跳过绑定</span></div></td>
+                <td>昵称 2~16 位；不能绑定自己的邀请码；可跳过绑定稍后在设置页绑定；绑定成功后清理登录栈回到首页；系统返回键按步骤回退。</td>
               </tr>
               <tr>
                 <td>首页仪表盘<span class="path">dashboard · DashboardScreen.kt</span></td>
@@ -311,15 +312,15 @@
               </tr>
               <tr>
                 <td>体重与激励<span class="path">weight · WeightScreen.kt</span></td>
-                <td>最新体重 / 阶段变化统计卡、趋势折线、近期记录、里程碑徽章、记体重弹层</td>
-                <td><div class="pill-list"><span class="pill">数据充足</span><span class="pill">&lt; 2 条图表空态</span><span class="pill">无记录</span><span class="pill">校验错误</span></div></td>
-                <td>体重 20 ~ 250 kg；日期支持 MM-DD（补全年份）与 ISO，拒绝 02-30；备注 ≤ 100 字；按 ISO 日期排序后重算趋势与徽章。</td>
+                <td>我的最新 / 搭档最新统计卡、双人趋势折线（7天/30天/全部）、双人记录列表、徽章、记体重弹层（记给我/搭档、拍照识别/相册、OCR 预览与提示）</td>
+                <td><div class="pill-list"><span class="pill">双人同步</span><span class="pill">数据充足</span><span class="pill">&lt; 2 条图表空态</span><span class="pill">识别中</span><span class="pill">OCR 成功/失败</span><span class="pill">校验错误</span></div></td>
+                <td>体重 20 ~ 250 kg；日期支持 MM-DD（补全年份）与 ISO，拒绝 02-30；可记给本人或搭档并实时同步；日志按窗口生成趋势；拍照/相册经本地 Tesseract OCR 识别数字回填，人工确认后保存并标记来源 photo_ocr。</td>
               </tr>
               <tr>
-                <td>搭档与设置<span class="path">settings · SettingsScreen.kt</span></td>
-                <td>搭档信息卡、额度步进器、21:30 提醒开关、解绑确认对话框、切换账号按钮</td>
-                <td><div class="pill-list"><span class="pill">已绑定</span><span class="pill">未绑定</span><span class="pill">解绑确认</span><span class="pill">额度下限</span></div></td>
-                <td>总额度 1 ~ 30 且不得低于本月已用次数；提醒开关写入仓储并联动 WorkManager；解绑需二次确认。</td>
+                <td>账号与设置<span class="path">settings · SettingsScreen.kt</span></td>
+                <td>账号信息卡（昵称/脱敏手机号/ID/邀请码）、编辑昵称、退出登录、注销账号、搭档信息卡、额度步进器、21:30 提醒开关、各类确认对话框</td>
+                <td><div class="pill-list"><span class="pill">已绑定</span><span class="pill">未绑定</span><span class="pill">编辑昵称</span><span class="pill">退出确认</span><span class="pill">注销确认</span><span class="pill">额度下限</span></div></td>
+                <td>总额度 1 ~ 30 且不得低于本月已用次数；提醒开关写入仓储并联动 WorkManager；解绑/退出/注销均需二次确认；注销会清除档案、打卡、体重与配对数据。</td>
               </tr>
               <tr>
                 <td>全局弹层与反馈<span class="path">core/ui · core/designsystem</span></td>

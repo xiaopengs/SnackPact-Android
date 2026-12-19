@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SnackPact · 需求与方案：账号体系 / 双人体重同步 / 拍照 OCR</title>
+  <meta name="description" content="SnackPact Android 新增需求与方案：账号体系与流程、双人体重实时同步、日志趋势生成、开源小体积 OCR 拍照记体重。">
+  <style>
+    :root{--emerald:#059669;--emerald-soft:#ecfdf5;--amber:#f59e0b;--amber-soft:#fffbeb;--rose:#ef4444;--bg:#f8fafc;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
+    a{color:var(--emerald);text-decoration:none}
+    .topbar{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+    .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+    .topbar .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+    .brand{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--ink)}
+    .brand-mark{width:28px;height:28px;border-radius:9px;background:var(--emerald);display:grid;place-items:center}
+    .brand-mark svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+    .pill{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--emerald-soft);color:var(--emerald);font-weight:600}
+    .nav{display:flex;gap:16px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+    .nav a{color:var(--muted)}
+    .hero{padding:48px 0 28px;background:linear-gradient(180deg,#ecfdf5 0%,var(--bg) 100%)}
+    .kicker{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--emerald);font-weight:700}
+    h1{font-size:32px;line-height:1.25;margin:8px 0 12px}
+    .lead{font-size:15px;color:var(--muted);max-width:760px}
+    .stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+    .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-width:120px}
+    .stat b{display:block;font-size:18px}
+    .stat span{font-size:12px;color:var(--muted)}
+    section{padding:28px 0;border-top:1px solid var(--line)}
+    h2{font-size:22px;margin:0 0 12px}
+    h3{font-size:16px;margin:20px 0 8px}
+    p,li{font-size:14px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:12px 0}
+    table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;font-size:13px}
+    th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    th{background:#f1f5f9;font-weight:700}
+    tr:last-child td{border-bottom:none}
+    .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;margin:12px 0}
+    .table-wrap table{border-radius:0}
+    code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+    code{background:#f1f5f9;padding:1px 5px;border-radius:5px}
+    pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:14px;overflow-x:auto;line-height:1.6}
+    .flow{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:14px 0}
+    .flow .step{flex:1;min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;position:relative}
+    .flow .step b{display:block;font-size:13px;margin-bottom:4px}
+    .flow .step span{font-size:12px;color:var(--muted)}
+    .flow .step.on{border-color:var(--emerald);background:var(--emerald-soft)}
+    .flow .arrow{align-self:center;color:var(--muted);font-weight:700}
+    .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:#f1f5f9;color:var(--muted);margin-right:4px}
+    .tag.ok{background:var(--emerald-soft);color:var(--emerald)}
+    .tag.warn{background:var(--amber-soft);color:#b45309}
+    .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+    .callout{border-left:4px solid var(--emerald);background:var(--emerald-soft);padding:12px 14px;border-radius:0 12px 12px 0;font-size:13px}
+    footer{padding:24px 0 40px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+  </style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      <span>SnackPact</span><span class="pill">需求与方案</span>
+    </a>
+    <nav class="nav">
+      <a href="index.html">← 返回原型展示站</a>
+      <a href="requirements/需求与方案.md">Markdown 版</a>
+      <a href="https://github.com/xiaopengs/SnackPact-Android" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <span class="kicker">Requirements &amp; Solution · v1.0</span>
+    <h1>账号体系、双人体重同步与拍照记体重</h1>
+    <p class="lead">本轮迭代补齐了完整账号流程（注册登录一体 → 设置昵称 → 绑定搭档 → 账号设置/退出/注销），体重记录支持记给本人或搭档并双人实时同步，日志自动生成变化趋势，并接入<strong>开源、离线、小体积</strong>的 OCR 实现拍照识别体重。</p>
+    <div class="stats">
+      <div class="stat"><b>41</b><span>JVM 单元测试全部通过</span></div>
+      <div class="stat"><b>14</b><span>Gradle 模块（新增 core:ocr）</span></div>
+      <div class="stat"><b>12 MB</b><span>Release APK（arm64-v8a，含 OCR）</span></div>
+      <div class="stat"><b>+9.6 MB</b><span>OCR 体积增量（原生库 + 语言包）</span></div>
+      <div class="stat"><b>0</b><span>Lint Error</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section id="scope">
+    <h2>1. 需求总览</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>编号</th><th>需求</th><th>要点</th><th>实现位置</th></tr></thead>
+      <tbody>
+        <tr><td>ACC-01</td><td>注册 / 登录一体</td><td>手机号 + 6 位 OTP；首次登录自动建档并生成邀请码；手机号只存 Supabase Auth</td><td><code>feature/auth</code> · <code>SupabaseAuthRepository</code></td></tr>
+        <tr><td>ACC-02</td><td>设置昵称</td><td>2~16 位中文 / 字母 / 数字 / 下划线；新用户必填，已有用户可沿用</td><td><code>AuthStep.PROFILE</code> · <code>AuthValidator</code></td></tr>
+        <tr><td>ACC-03</td><td>绑定 / 解绑搭档</td><td>邀请码双向绑定、禁止绑定自己、可「稍后再说」跳过、解绑二次确认</td><td><code>bind_partner</code> / <code>unbind_partner</code></td></tr>
+        <tr><td>ACC-04</td><td>账号设置与注销</td><td>账号信息卡（昵称 / 脱敏手机号 / ID / 邀请码）、编辑昵称、退出登录、注销账号</td><td><code>feature/settings</code> · <code>delete_my_account</code></td></tr>
+        <tr><td>WT-01</td><td>体重记录归属</td><td>可记给本人，也可代已绑定搭档记录；双人记录互相可见</td><td><code>WeightLog.userId</code> · <code>WeightTarget</code></td></tr>
+        <tr><td>WT-02</td><td>双人体重实时同步</td><td>RLS 允许本人 + 搭档读取/新增；Realtime 订阅 <code>weight_logs</code> 变更</td><td><code>SupabaseWeightLogRepository</code></td></tr>
+        <tr><td>WT-03</td><td>日志生成变化趋势</td><td>7 天 / 30 天 / 全部；同日去重；双人对比折线 + 统计卡 + 方向判定</td><td><code>BuildWeightTrendUseCase</code></td></tr>
+        <tr><td>WT-04</td><td>拍照记体重（OCR）</td><td>系统相机/相册 → 本地离线 OCR → 数字解析 → 回填表单人工确认 → 保存</td><td><code>core:ocr</code> · <code>ParseWeightFromOcrUseCase</code></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="account">
+    <h2>2. 账号体系与流程</h2>
+    <p>账号以 Supabase Auth 的 <code>auth.users</code> 为身份源，业务档案 <code>public.users</code> 与其 1:1（同 id、级联删除）。<code>partner_id / pair_key / invite_code</code> 由触发器保护，只能通过 <code>security definer</code> RPC 修改。</p>
+    <div class="flow">
+      <div class="step on"><b>① 登录 / 注册</b><span>手机号 11 位 + OTP 6 位<br>首次登录自动建档、生成 SNACK-XXXX 邀请码</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>② 设置昵称</b><span>2~16 位，支持中文/字母/数字/下划线<br>校验通过后 updateNickname</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>③ 绑定搭档</b><span>输入对方邀请码，双向写入 partner_id 与 pair_key<br>可「稍后再说」跳过，稍后在设置页绑定</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>④ 已登录主页</b><span>共享配额、双人打卡、双人体重同步</span></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3>设置页 · 账号与安全</h3>
+        <ul>
+          <li><strong>账号信息</strong>：昵称、脱敏手机号 <code>138****8000</code>、账号 ID、我的邀请码</li>
+          <li><strong>编辑昵称</strong>：弹窗输入 → 校验 → 更新</li>
+          <li><strong>退出登录</strong>：二次确认 → 清会话（保留搭档绑定）→ 返回登录页</li>
+          <li><strong>注销账号</strong>：二次确认 → 解除搭档绑定 → 清理配额 → 删除 <code>auth.users</code>，级联清除档案、打卡与体重记录</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>流程细节</h3>
+        <ul>
+          <li>系统返回键按步骤回退：绑定 → 昵称 → 登录，不会直接退出登录页</li>
+          <li>退出后重新登录可恢复昵称与搭档关系</li>
+          <li>注销为不可逆操作，文案明确提示数据清除范围</li>
+          <li>全部写操作经 RPC 且仅授权 <code>authenticated</code></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="weight">
+    <h2>3. 双人体重同步与趋势</h2>
+    <div class="grid2">
+      <div class="card">
+        <h3>数据与权限</h3>
+        <p><code>weight_logs</code> 新增 <code>source</code>（<code>manual</code> / <code>photo_ocr</code>）；<code>user_id</code> 表示记录归属人。</p>
+        <pre>-- 本人或已绑定搭档可读
+user_id = auth.uid()
+or user_id = (
+  select partner_id from public.users
+  where id = auth.uid()
+)
+-- 新增同理；修改/删除仅限本人</pre>
+        <p>客户端订阅 <code>weight_logs</code> Realtime，任一方保存后另一方自动刷新；代搭档记录会写入搭档的 <code>user_id</code>，双方均可见。</p>
+      </div>
+      <div class="card">
+        <h3>趋势生成规则</h3>
+        <ul>
+          <li>窗口：7 天（今天往前 6 天）/ 30 天 / 全部</li>
+          <li>同一天多条记录保留最后一条，按日期升序排列</li>
+          <li><code>change = 末条 - 首条</code>；<code>|change| ≤ 0.05 kg</code> 视为持平</li>
+          <li>输出：我的序列（翡翠绿）+ 搭档序列（琥珀色）双折线、图例、Y 轴刻度、起止日期</li>
+          <li>统计卡：我的最新体重 / 阶段变化 / 搭档最新体重；仪表盘只取本人最新体重</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="ocr">
+    <h2>4. 拍照记体重：开源小体积 OCR 方案</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>方案</th><th>开源 / 许可</th><th>APK 体积增量</th><th>离线</th><th>隐私</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td>百度 OCR（云端）</td><td>否，商业 API</td><td>约 0.3~1 MB SDK</td><td>否</td><td>图片上传第三方，需 AK/SK 与计费</td><td><span class="tag">不选</span></td></tr>
+        <tr><td>腾讯云 OCR</td><td>否，商业 API</td><td>约 0.5 MB</td><td>否</td><td>同上</td><td><span class="tag">不选</span></td></tr>
+        <tr><td>Google ML Kit</td><td>否（闭源）</td><td>模型由 GMS 管理</td><td>首次需下载</td><td>本地</td><td><span class="tag">不选：非开源且依赖 GMS</span></td></tr>
+        <tr><td>PaddleOCR / RapidOCR</td><td>是（Apache-2.0）</td><td>15~40 MB 模型 + 推理引擎</td><td>是</td><td>本地</td><td><span class="tag">不选：偏重</span></td></tr>
+        <tr><td><strong>Tesseract4Android 4.9.0</strong></td><td><strong>是（Apache-2.0）</strong></td><td><strong>Release 单 ABI 约 +9.6 MB</strong></td><td><strong>是</strong></td><td><strong>本地，不上传</strong></td><td><span class="tag ok">选用</span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="flow">
+      <div class="step on"><b>拍照 / 相册</b><span>FileProvider 临时文件 + 系统相机 / 选择器<br>不声明 CAMERA、不申请存储权限</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>图像预处理</b><span>下采样 ≤1600px、EXIF 纠正方向<br>灰度化 + 对比度 1.6</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Tesseract 离线识别</b><span>eng 快速模型 + 数字白名单<br><code>0123456789.,kgKG</code></span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>文本解析</b><span>形近字母归一化 O→0 / I→1 / S→5 / B→8<br>支持 kg、公斤、斤；仅接受 20~250 kg</span></div>
+      <div class="arrow">→</div>
+      <div class="step on"><b>回填确认</b><span>照片缩略图 + 识别提示<br>用户核对/修改后保存，来源记为 photo_ocr</span></div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>体积项</th><th>大小</th></tr></thead>
+      <tbody>
+        <tr><td>改造前 Release（R8 + 资源裁剪）</td><td>2.40 MB</td></tr>
+        <tr><td>Tesseract4Android 全 4 ABI（不可接受）</td><td>32 MB</td></tr>
+        <tr><td>仅保留 arm64-v8a 原生库</td><td>约 7.5 MB</td></tr>
+        <tr><td><code>eng.traineddata</code>（Deflate 压缩后）</td><td>约 2.0 MB</td></tr>
+        <tr><td><strong>改造后 Release（arm64-v8a）</strong></td><td><strong>12 MB</strong></td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout">识别失败自动降级：图片不可读 / 引擎异常 / 未识别到 20~250 kg 有效体重时，保留表单可编辑并提示重拍或手动输入，不阻塞记录。Debug 保留全部 ABI 便于 x86_64 模拟器验证。</div>
+  </section>
+
+  <section id="verify">
+    <h2>5. 验收与验证</h2>
+    <div class="grid2">
+      <div class="card"><h3>自动化</h3><ul>
+        <li><code>./gradlew :app:testDebugUnitTest</code>：41 个测试全部通过</li>
+        <li><code>./gradlew :app:lintDebug</code>：0 Error（1 条既有 anydpi-v26 warning）</li>
+        <li><code>./gradlew :app:assembleDebug</code> / <code>assembleRelease</code> 构建通过</li>
+      </ul></div>
+      <div class="card"><h3>新增用例覆盖</h3><ul>
+        <li>OCR 文本解析：逗号/全角、形近字母、斤换算、噪声择优、非法拒绝</li>
+        <li>趋势：窗口过滤、同日去重、方向阈值、双人隔离、空序列</li>
+        <li>ViewModel：账号三步流程/跳过绑定、昵称校验、退出与注销、代搭档记录、OCR 回填与失败降级</li>
+      </ul></div>
+    </div>
+  </section>
+</div>
+
+<footer><div class="wrap">SnackPact（夜宵契约）· 需求与方案 v1.0 · 对应源码 <a href="https://github.com/xiaopengs/SnackPact-Android" target="_blank" rel="noopener">xiaopengs/SnackPact-Android</a> · 体重属健康数据，OCR 全程本地处理；隐私合规请以最新审核指南与法务意见为准。</div></footer>
+</body>
+</html>
