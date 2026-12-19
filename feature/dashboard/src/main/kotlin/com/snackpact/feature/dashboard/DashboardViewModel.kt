@@ -106,7 +106,10 @@ class DashboardViewModel @Inject constructor(
                         } else {
                             calculateStreak(activeLogs, todayEpoch, todayEpoch - 14)
                         },
-                        latestWeightKg = snapshot.weights.lastOrNull()?.weightKg,
+                        latestWeightKg = snapshot.weights
+                            .filter { it.userId == snapshot.user?.id }
+                            .maxByOrNull { it.recordedDate }
+                            ?.weightKg,
                         recentLogs = activeLogs.take(3),
                         myNickname = snapshot.user?.nickname.orEmpty(),
                         partnerNickname = snapshot.user?.partnerNickname,

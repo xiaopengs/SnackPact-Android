@@ -17,6 +17,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Tesseract4Android（Apache-2.0 开源 OCR）发布在 JitPack
+        maven { url = uri("https://jitpack.io") }
     }
 }
 
@@ -28,6 +30,7 @@ include(":core:model")
 include(":core:domain")
 include(":core:network")
 include(":core:data")
+include(":core:ocr")
 include(":core:designsystem")
 include(":core:ui")
 include(":feature:auth")

@@ -19,12 +19,16 @@ import com.snackpact.core.data.SupabaseSnackLogRepository
 import com.snackpact.core.data.SupabaseWeightLogRepository
 import com.snackpact.core.domain.repository.WeightLogRepository
 import com.snackpact.core.domain.CalculateStreakUseCase
+import com.snackpact.core.domain.BuildWeightTrendUseCase
+import com.snackpact.core.domain.ParseWeightFromOcrUseCase
 import com.snackpact.core.domain.EvaluateQuotaStatusUseCase
 import com.snackpact.core.domain.ValidateQuotaConfigUseCase
 import com.snackpact.core.domain.ReminderScheduler
 import com.snackpact.core.domain.ValidateWeightUseCase
 import com.snackpact.core.network.SupabaseClientFactory
 import com.snackpact.core.network.SupabaseConfig
+import com.snackpact.core.ocr.TesseractWeightOcrEngine
+import com.snackpact.core.ocr.WeightOcrEngine
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -98,8 +102,15 @@ object AppModule {
     fun provideReminderScheduler(@ApplicationContext context: Context): ReminderScheduler =
         WorkManagerReminderScheduler(context)
 
+    /** 离线开源 OCR 引擎：Tesseract4Android，仅打包 eng 数字识别语言包。 */
+    @Provides @Singleton
+    fun provideWeightOcrEngine(@ApplicationContext context: Context): WeightOcrEngine =
+        TesseractWeightOcrEngine(context)
+
     @Provides fun provideEvaluateQuotaStatusUseCase(): EvaluateQuotaStatusUseCase = EvaluateQuotaStatusUseCase()
     @Provides fun provideCalculateStreakUseCase(): CalculateStreakUseCase = CalculateStreakUseCase()
     @Provides fun provideValidateWeightUseCase(): ValidateWeightUseCase = ValidateWeightUseCase()
     @Provides fun provideValidateQuotaConfigUseCase(): ValidateQuotaConfigUseCase = ValidateQuotaConfigUseCase()
+    @Provides fun provideBuildWeightTrendUseCase(): BuildWeightTrendUseCase = BuildWeightTrendUseCase()
+    @Provides fun provideParseWeightFromOcrUseCase(): ParseWeightFromOcrUseCase = ParseWeightFromOcrUseCase()
 }

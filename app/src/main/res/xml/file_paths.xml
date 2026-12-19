@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- OCR 拍照临时文件目录：cacheDir/ocr/ -->
+    <cache-path name="ocr_capture" path="ocr/" />
+</paths>

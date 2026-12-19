@@ -11,6 +11,7 @@ import com.snackpact.core.model.SharedQuota
 import com.snackpact.core.model.SnackLog
 import com.snackpact.core.model.UserProfile
 import com.snackpact.core.model.WeightLog
+import com.snackpact.core.model.WeightSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,7 +44,8 @@ class FakeSnackPactStore {
             inviteCode = "SNACK-8842",
             partnerId = "u_partner",
             partnerNickname = "小橘",
-            pairKey = pairKey
+            pairKey = pairKey,
+            phone = "13800138000"
         )
     )
 
@@ -87,18 +89,29 @@ class FakeSnackPactStore {
         )
     )
 
+    /** 双人共享体重日志：本人 + 搭档，任一方新增后另一方实时可见。 */
     val weightLogsFlow = MutableStateFlow(
         listOf(
             WeightLog("w1", "u_me", 64.2, weightDate(32)),
             WeightLog("w2", "u_me", 63.8, weightDate(27)),
             WeightLog("w3", "u_me", 63.3, weightDate(22)),
-            WeightLog("w4", "u_me", 62.9, weightDate(17)),
-            WeightLog("w5", "u_me", 62.4, weightDate(12))
+            WeightLog("w4", "u_me", 62.9, weightDate(17), source = WeightSource.PHOTO_OCR),
+            WeightLog("w5", "u_me", 62.4, weightDate(12)),
+            WeightLog("w6", "u_me", 62.0, weightDate(3), source = WeightSource.PHOTO_OCR),
+            WeightLog("p1", "u_partner", 55.6, weightDate(30)),
+            WeightLog("p2", "u_partner", 55.1, weightDate(24)),
+            WeightLog("p3", "u_partner", 54.8, weightDate(18)),
+            WeightLog("p4", "u_partner", 54.5, weightDate(11)),
+            WeightLog("p5", "u_partner", 54.2, weightDate(5)),
+            WeightLog("p6", "u_partner", 53.9, weightDate(1))
         )
     )
 }
 
 class FakeAuthRepository(private val store: FakeSnackPactStore) : AuthRepository {
+    /** 退出登录后保留档案，便于原型里重新登录时恢复绑定关系；注销账号才真正清空。 */
+    private var savedProfile: UserProfile? = store.userFlow.value
+
     override val currentUser: Flow<UserProfile?> = store.userFlow.asStateFlow()
 
     override suspend fun sendOtp(phone: String): AppResult<Unit> {
@@ -115,14 +128,13 @@ class FakeAuthRepository(private val store: FakeSnackPactStore) : AuthRepository
         if (!AuthValidator.isValidOtp(otp)) {
             return AppResult.Failure(AppError.Validation("请输入 6 位短信验证码"))
         }
-        val profile = UserProfile(
+        val base = savedProfile ?: UserProfile(
             id = "u_me",
-            nickname = "阿哲",
-            inviteCode = "SNACK-8842",
-            partnerId = store.userFlow.value?.partnerId,
-            partnerNickname = store.userFlow.value?.partnerNickname,
-            pairKey = store.userFlow.value?.pairKey
+            nickname = "夜宵契约用户",
+            inviteCode = "SNACK-8842"
         )
+        val profile = base.copy(phone = AuthValidator.normalizePhone(phone))
+        savedProfile = profile
         store.userFlow.value = profile
         return AppResult.Success(profile)
     }
@@ -141,17 +153,41 @@ class FakeAuthRepository(private val store: FakeSnackPactStore) : AuthRepository
             partnerNickname = "小橘",
             pairKey = store.pairKey
         )
+        savedProfile = updated
         store.userFlow.value = updated
         return AppResult.Success(updated)
     }
 
     override suspend fun unbindPartner(): AppResult<Unit> {
+        savedProfile = savedProfile?.copy(partnerId = null, partnerNickname = null, pairKey = null)
         store.userFlow.update { it?.copy(partnerId = null, partnerNickname = null, pairKey = null) }
         return AppResult.Success(Unit)
     }
 
+    override suspend fun updateNickname(nickname: String): AppResult<UserProfile> {
+        val trimmed = nickname.trim()
+        if (!AuthValidator.isValidNickname(trimmed)) {
+            return AppResult.Failure(AppError.Validation("昵称需为 2~16 位中文、字母、数字或下划线"))
+        }
+        val current = store.userFlow.value
+            ?: return AppResult.Failure(AppError.Unauthorized())
+        val updated = current.copy(nickname = trimmed)
+        savedProfile = updated
+        store.userFlow.value = updated
+        return AppResult.Success(updated)
+    }
+
+    override suspend fun deleteAccount(): AppResult<Unit> {
+        savedProfile = null
+        store.userFlow.value = null
+        store.snackLogsFlow.value = emptyList()
+        store.weightLogsFlow.value = emptyList()
+        store.quotaFlow.update { it.copy(usedCount = 0) }
+        return AppResult.Success(Unit)
+    }
+
     override suspend fun logout() {
-        // 原型模式保留绑定状态，仅由 UI 切换到登录页预览
+        store.userFlow.value = null
     }
 }
 
@@ -234,6 +270,13 @@ class FakeWeightLogRepository(private val store: FakeSnackPactStore) : WeightLog
     override fun observeWeightLogs(): Flow<List<WeightLog>> = store.weightLogsFlow.asStateFlow()
 
     override suspend fun recordWeight(entry: WeightLog): AppResult<Unit> {
+        val me = store.userFlow.value
+            ?: return AppResult.Failure(AppError.Unauthorized())
+        val isSelf = entry.userId == me.id
+        val isPartner = me.partnerId != null && entry.userId == me.partnerId
+        if (!isSelf && !isPartner) {
+            return AppResult.Failure(AppError.Validation("仅可记录本人或已绑定搭档的体重"))
+        }
         store.weightLogsFlow.update { it + entry }
         return AppResult.Success(Unit)
     }

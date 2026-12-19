@@ -40,5 +40,7 @@ data class WeightLogDto(
     @SerialName("user_id") val userId: String,
     @SerialName("weight_kg") val weightKg: Double,
     @SerialName("recorded_date") val recordedDate: String,
-    val note: String = ""
+    val note: String = "",
+    /** manual / photo_ocr */
+    val source: String = "manual"
 )

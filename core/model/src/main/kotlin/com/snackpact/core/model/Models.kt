@@ -18,7 +18,8 @@ data class UserProfile(
     val inviteCode: String,
     val partnerId: String? = null,
     val partnerNickname: String? = null,
-    val pairKey: String? = null
+    val pairKey: String? = null,
+    val phone: String? = null
 )
 
 data class SharedQuota(
@@ -63,13 +64,25 @@ data class SnackLog(
     }
 }
 
-/** 体重记录：recordedDate 统一使用 ISO yyyy-MM-dd，便于排序与跨年比较。 */
+/** 体重记录来源：手动填写 / 拍照 OCR 识别。 */
+enum class WeightSource {
+    MANUAL,
+    PHOTO_OCR
+}
+
+/**
+ * 体重记录：
+ * - recordedDate 统一使用 ISO yyyy-MM-dd，便于排序与跨年比较；
+ * - userId 表示该条记录归属的人（本人或搭档），双人绑定后彼此可见并实时同步；
+ * - source 记录录入方式，拍照识别为 PHOTO_OCR。
+ */
 data class WeightLog(
     val id: String,
     val userId: String,
     val weightKg: Double,
     val recordedDate: String,
-    val note: String = ""
+    val note: String = "",
+    val source: WeightSource = WeightSource.MANUAL
 ) {
     val dateLabel: String
         get() = recordedDate.takeLast(5)

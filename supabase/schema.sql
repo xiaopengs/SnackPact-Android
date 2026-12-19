@@ -45,12 +45,16 @@ create table if not exists public.weight_logs (
     weight_kg double precision not null check (weight_kg between 20 and 250),
     recorded_date date not null default current_date,
     note text not null default '',
+    -- 录入来源：manual 手动填写 / photo_ocr 拍照 OCR 识别
+    source text not null default 'manual' check (source in ('manual', 'photo_ocr')),
     created_at timestamptz not null default now()
 );
 
 -- 兼容旧版本：补齐新增列
 alter table public.quotas
     add column if not exists night_reminder_enabled boolean not null default true;
+alter table public.weight_logs
+    add column if not exists source text not null default 'manual';
 
 create index if not exists idx_snack_logs_pair_month_created
     on public.snack_logs (pair_key, month_key, created_at desc);
@@ -91,9 +95,29 @@ create policy "snack_logs_read_pair" on public.snack_logs
         pair_key in (select pair_key from public.users where id = auth.uid())
     );
 
+-- 体重记录：本人可读写自己的记录；已绑定搭档可查看对方记录，并可代对方新增记录（双人体重同步）
 drop policy if exists "weight_logs_manage_self" on public.weight_logs;
-create policy "weight_logs_manage_self" on public.weight_logs
-    for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "weight_logs_read_pair" on public.weight_logs;
+create policy "weight_logs_read_pair" on public.weight_logs
+    for select using (
+        user_id = auth.uid()
+        or user_id = (select partner_id from public.users where id = auth.uid())
+    );
+
+drop policy if exists "weight_logs_insert_pair" on public.weight_logs;
+create policy "weight_logs_insert_pair" on public.weight_logs
+    for insert with check (
+        user_id = auth.uid()
+        or user_id = (select partner_id from public.users where id = auth.uid())
+    );
+
+drop policy if exists "weight_logs_update_self" on public.weight_logs;
+create policy "weight_logs_update_self" on public.weight_logs
+    for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+drop policy if exists "weight_logs_delete_self" on public.weight_logs;
+create policy "weight_logs_delete_self" on public.weight_logs
+    for delete using (user_id = auth.uid());
 
 -- 防止客户端直接改写 partner_id / pair_key / invite_code 越权读取他人配额：
 -- 普通登录角色（authenticated / anon）只能改自己的 nickname，绑定关系统一走 RPC。
@@ -130,6 +154,10 @@ begin
     end;
     begin
         alter publication supabase_realtime add table public.snack_logs;
+    exception when duplicate_object then null;
+    end;
+    begin
+        alter publication supabase_realtime add table public.weight_logs;
     exception when duplicate_object then null;
     end;
 end;
@@ -360,6 +388,37 @@ begin
     return true;
 end;
 $$;
+
+-- 注销当前账号：先解除搭档绑定并清理共享配额，再删除 auth.users（级联删除档案、打卡与体重记录）
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_uid uuid := auth.uid();
+    v_partner uuid;
+    v_pair_key text;
+begin
+    if v_uid is null then
+        raise exception 'unauthenticated';
+    end if;
+
+    select partner_id, pair_key into v_partner, v_pair_key from public.users where id = v_uid;
+    if v_partner is not null then
+        update public.users set partner_id = null, pair_key = null where id = v_partner;
+    end if;
+    if v_pair_key is not null then
+        delete from public.quotas where pair_key = v_pair_key;
+    end if;
+
+    delete from auth.users where id = v_uid;
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public;
+grant execute on function public.delete_my_account() to authenticated;
 
 -- 仅允许已登录用户调用 RPC
 revoke all on function public.ensure_user_profile(text) from public;

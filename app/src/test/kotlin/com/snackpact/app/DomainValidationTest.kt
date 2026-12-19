@@ -63,6 +63,14 @@ class DomainValidationTest {
         assertThat(AuthValidator.isValidOtp("684210")).isTrue()
         assertThat(AuthValidator.isValidOtp("68421")).isFalse()
         assertThat(AuthValidator.isValidOtp("68421a")).isFalse()
+        assertThat(AuthValidator.isValidNickname("阿哲")).isTrue()
+        assertThat(AuthValidator.isValidNickname("小橘_2026")).isTrue()
+        assertThat(AuthValidator.isValidNickname("x")).isFalse()
+        assertThat(AuthValidator.isValidNickname("   ")).isFalse()
+        assertThat(AuthValidator.isValidNickname("a".repeat(17))).isFalse()
+        assertThat(AuthValidator.isValidNickname("bad name")).isFalse()
+        assertThat(AuthValidator.maskPhone("13800138000")).isEqualTo("138****8000")
+        assertThat(AuthValidator.maskPhone(null)).isEqualTo("未绑定")
     }
 
     @Test

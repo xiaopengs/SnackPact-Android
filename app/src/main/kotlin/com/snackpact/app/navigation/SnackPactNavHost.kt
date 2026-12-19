@@ -115,6 +115,12 @@ fun SnackPactNavHost() {
                     onOpenAuth = {
                         navController.navigate(AUTH_ROUTE) { launchSingleTop = true }
                     },
+                    onLoggedOut = {
+                        navController.navigate(AUTH_ROUTE) {
+                            popUpTo(AppRoute.DASHBOARD.route) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    },
                     onShowMessage = showMessage
                 )
             }

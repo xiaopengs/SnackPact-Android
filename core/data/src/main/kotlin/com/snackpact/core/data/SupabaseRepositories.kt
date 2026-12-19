@@ -180,29 +180,46 @@ class SupabaseWeightLogRepository(
     private val client: SupabaseClient
 ) : WeightLogRepository {
 
+    /**
+     * RLS 策略允许读取「本人 + 已绑定搭档」的体重记录，因此直接按日期排序查询即可；
+     * 同时订阅 weight_logs 的 Realtime 变更，搭档新增/修改体重后本端实时刷新。
+     */
     override fun observeWeightLogs(): Flow<List<WeightLog>> = flow {
-        val uid = requireUserId(client)
-        val list = runCatching {
+        suspend fun fetchAll(): List<WeightLog> =
             client.from("weight_logs")
-                .select {
-                    filter { eq("user_id", uid) }
-                    order("recorded_date", Order.ASCENDING)
-                }
+                .select { order("recorded_date", Order.ASCENDING) }
                 .decodeList<WeightLogDto>()
                 .map(::weightLogFromDto)
-        }.getOrElse { emptyList() }
-        emit(list)
+
+        emit(runCatching { fetchAll() }.getOrElse { emptyList() })
+        val uid = runCatching { requireUserId(client) }.getOrNull() ?: return@flow
+        val channel = client.channel("weight-logs-$uid")
+        try {
+            val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "weight_logs"
+            }
+            channel.subscribe()
+            changes.collect { emit(runCatching { fetchAll() }.getOrElse { emptyList() }) }
+        } finally {
+            runCatching { channel.unsubscribe() }
+            runCatching { client.realtime.removeChannel(channel) }
+        }
     }
 
     override suspend fun recordWeight(entry: WeightLog): AppResult<Unit> = runSupabase {
-        val uid = requireUserId(client)
+        requireUserId(client)
         client.from("weight_logs").insert(
             WeightLogDto(
                 id = entry.id,
-                userId = uid,
+                userId = entry.userId,
                 weightKg = entry.weightKg,
                 recordedDate = entry.recordedDate,
-                note = entry.note
+                note = entry.note,
+                source = if (entry.source == com.snackpact.core.model.WeightSource.PHOTO_OCR) {
+                    "photo_ocr"
+                } else {
+                    "manual"
+                }
             )
         )
         Unit

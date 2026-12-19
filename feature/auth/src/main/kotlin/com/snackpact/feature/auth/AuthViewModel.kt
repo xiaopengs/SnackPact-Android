@@ -12,6 +12,7 @@ import javax.inject.Inject
 data class AuthUiState(
     val phone: String = "13800138000",
     val otp: String = "684210",
+    val nickname: String = "",
     val inviteCodeInput: String = "ORANGE-2026",
     val myInviteCode: String = "SNACK-8842",
     val step: AuthStep = AuthStep.LOGIN,
@@ -20,15 +21,20 @@ data class AuthUiState(
     val errorMessage: String? = null
 )
 
-enum class AuthStep { LOGIN, BIND_PARTNER }
+/** 账号流程：手机号验证码登录/注册 → 设置昵称 → 绑定搭档（可跳过）。 */
+enum class AuthStep { LOGIN, PROFILE, BIND_PARTNER }
 
 sealed interface AuthIntent {
     data class PhoneChanged(val value: String) : AuthIntent
     data class OtpChanged(val value: String) : AuthIntent
+    data class NicknameChanged(val value: String) : AuthIntent
     data class InviteCodeChanged(val value: String) : AuthIntent
     data object SendOtp : AuthIntent
     data object SubmitLogin : AuthIntent
+    data object SubmitProfile : AuthIntent
     data object SubmitBind : AuthIntent
+    data object SkipBind : AuthIntent
+    data object BackToProfile : AuthIntent
     data object BackToLogin : AuthIntent
 }
 
@@ -46,11 +52,15 @@ class AuthViewModel @Inject constructor(
         when (intent) {
             is AuthIntent.PhoneChanged -> setState { copy(phone = intent.value, errorMessage = null) }
             is AuthIntent.OtpChanged -> setState { copy(otp = intent.value, errorMessage = null) }
+            is AuthIntent.NicknameChanged -> setState { copy(nickname = intent.value, errorMessage = null) }
             is AuthIntent.InviteCodeChanged -> setState { copy(inviteCodeInput = intent.value, errorMessage = null) }
             AuthIntent.BackToLogin -> setState { copy(step = AuthStep.LOGIN, errorMessage = null) }
+            AuthIntent.BackToProfile -> setState { copy(step = AuthStep.PROFILE, errorMessage = null) }
             AuthIntent.SendOtp -> sendOtp()
             AuthIntent.SubmitLogin -> submitLogin()
+            AuthIntent.SubmitProfile -> submitProfile()
             AuthIntent.SubmitBind -> submitBind()
+            AuthIntent.SkipBind -> emitEffect(AuthEffect.NavigateHome)
         }
     }
 
@@ -88,8 +98,35 @@ class AuthViewModel @Inject constructor(
                 copy(
                     isSubmitting = false,
                     myInviteCode = result.data.inviteCode,
-                    step = AuthStep.BIND_PARTNER
+                    nickname = result.data.nickname.takeUnless { it.isBlank() || it == DEFAULT_NICKNAME }.orEmpty(),
+                    step = AuthStep.PROFILE
                 )
+            }
+            is AppResult.Failure -> setState {
+                copy(isSubmitting = false, errorMessage = result.error.message)
+            }
+        }
+    }
+
+    private fun submitProfile() = viewModelScope.launch {
+        if (currentState.isSubmitting) return@launch
+        val nickname = currentState.nickname.trim()
+        if (!AuthValidator.isValidNickname(nickname)) {
+            setState { copy(errorMessage = "昵称需为 2~16 位中文、字母、数字或下划线") }
+            return@launch
+        }
+        setState { copy(isSubmitting = true, errorMessage = null) }
+        when (val result = authRepository.updateNickname(nickname)) {
+            is AppResult.Success -> {
+                setState {
+                    copy(
+                        isSubmitting = false,
+                        nickname = result.data.nickname,
+                        myInviteCode = result.data.inviteCode,
+                        step = AuthStep.BIND_PARTNER
+                    )
+                }
+                emitEffect(AuthEffect.ShowMessage("昵称已设置为「${result.data.nickname}」"))
             }
             is AppResult.Failure -> setState {
                 copy(isSubmitting = false, errorMessage = result.error.message)
@@ -110,5 +147,9 @@ class AuthViewModel @Inject constructor(
                 copy(isSubmitting = false, errorMessage = result.error.message)
             }
         }
+    }
+
+    companion object {
+        private const val DEFAULT_NICKNAME = "夜宵契约用户"
     }
 }

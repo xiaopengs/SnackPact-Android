@@ -20,6 +20,12 @@ interface AuthRepository {
 
     suspend fun unbindPartner(): AppResult<Unit>
 
+    /** 修改当前账号昵称（2~16 位有效字符）。 */
+    suspend fun updateNickname(nickname: String): AppResult<UserProfile>
+
+    /** 注销当前账号：清除个人档案与会话，不可恢复。 */
+    suspend fun deleteAccount(): AppResult<Unit>
+
     suspend fun logout()
 }
 
@@ -50,7 +56,12 @@ interface SnackLogRepository {
 }
 
 interface WeightLogRepository {
+    /**
+     * 订阅当前账号可见的全部体重记录：本人 + 已绑定搭档（未绑定则仅本人）。
+     * 真实后端通过 Realtime 实时推送双人变化。
+     */
     fun observeWeightLogs(): Flow<List<WeightLog>>
 
+    /** 新增一条体重记录；entry.userId 可指向本人或已绑定搭档。 */
     suspend fun recordWeight(entry: WeightLog): AppResult<Unit>
 }

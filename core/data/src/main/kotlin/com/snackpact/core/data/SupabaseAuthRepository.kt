@@ -93,6 +93,25 @@ class SupabaseAuthRepository(
         Unit
     }
 
+    override suspend fun updateNickname(nickname: String): AppResult<UserProfile> = runSupabase {
+        val uid = requireUserId(client)
+        client.from("users").update(
+            { set("nickname", nickname.trim()) }
+        ) {
+            filter { eq("id", uid) }
+        }
+        val profile = refreshProfile() ?: error("更新昵称后未能读取用户档案")
+        _currentUser.value = profile
+        profile
+    }
+
+    override suspend fun deleteAccount(): AppResult<Unit> = runSupabase {
+        client.postgrest.rpc(function = "delete_my_account")
+        runCatching { client.auth.signOut() }
+        _currentUser.value = null
+        Unit
+    }
+
     override suspend fun logout() {
         runCatching { client.auth.signOut() }
         _currentUser.value = null
@@ -135,7 +154,8 @@ class SupabaseAuthRepository(
             inviteCode = dto.inviteCode,
             partnerId = dto.partnerId,
             partnerNickname = partnerNickname,
-            pairKey = dto.pairKey
+            pairKey = dto.pairKey,
+            phone = client.auth.currentUserOrNull()?.phone
         )
     }
 
@@ -181,5 +201,10 @@ internal fun weightLogFromDto(dto: WeightLogDto): WeightLog = WeightLog(
     userId = dto.userId,
     weightKg = dto.weightKg,
     recordedDate = dto.recordedDate.take(10),
-    note = dto.note
+    note = dto.note,
+    source = if (dto.source.equals("photo_ocr", ignoreCase = true)) {
+        com.snackpact.core.model.WeightSource.PHOTO_OCR
+    } else {
+        com.snackpact.core.model.WeightSource.MANUAL
+    }
 )

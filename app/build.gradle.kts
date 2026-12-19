@@ -58,6 +58,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // 体积控制：Tesseract 原生库按 ABI 打包，Release 仅保留主流 64 位 ARM（单 ABI 约 7.5 MB）；
+            // Debug 保留全部 ABI 以便在 x86_64 模拟器上验证拍照 OCR。
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
         }
     }
 
@@ -88,6 +93,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:ui"))
+    implementation(project(":core:ocr"))
 
     implementation(project(":feature:auth"))
     implementation(project(":feature:dashboard"))
