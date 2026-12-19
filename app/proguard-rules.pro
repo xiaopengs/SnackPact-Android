@@ -23,4 +23,11 @@
 -keep class io.github.jan.supabase.** { *; }
 -keep class io.ktor.client.** { *; }
 
+# --- Tesseract4Android（JNI 按 "Java_包名_类名_方法名" 静态绑定） ---
+# 类名或 native 方法名被 R8 重命名会导致真机 OCR 抛出 UnsatisfiedLinkError，必须完整保留。
+-keep class com.googlecode.tesseract.android.** { *; }
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+
 # --- Hilt / Dagger 由 AGP 与库自带规则处理 ---
